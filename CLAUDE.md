@@ -4,6 +4,7 @@ Private Angebots-App von Kevin (GitHub: Tiry38). Antworte auf **Deutsch**, einfa
 App: https://tiry38.github.io/sparradar/ · Repo: https://github.com/Tiry38/sparradar
 
 ## Arbeitsweise
+- **Vor jeder Aufgabe die Skills `werkzeug-scout` und `god-skill-reminder` laden** (Gedächtnis: erst Memory lesen, Korrekturen/Regeln sofort speichern, eigene Fehler als feedback-Notiz). Automatik dazu in `.claude/settings.json`: SessionStart-Hook (startup/resume/clear/compact) erinnert daran, UserPromptSubmit-Hook erkennt Korrekturen in Tirys Nachricht, PreCompact-Hook lässt die Zusammenfassung alle Regeln/Fehler mit „NOCH SPEICHERN“ markieren. Skripte in `.claude/hooks/gedaechtnis-*.sh`, blockieren nie, ohne Netz.
 - **Änderungen direkt auf `main` committen und pushen** (kein Pull Request), außer der Nutzer sagt etwas anderes. Nur `main` wird veröffentlicht.
 - Vor dem Push `git pull --rebase`: Der Bot committet jeden Morgen neue Daten nach `docs/data/`.
 - Nach Änderungen an `docs/app.js` oder `docs/app.css`/`style.css` die Versionsnummer in `docs/index.html` hochzählen (`app.js?v=…`), sonst hält der Browser-Cache die alte Version. Bei größeren Änderungen am Service Worker `CACHE` in `docs/sw.js` hochzählen.

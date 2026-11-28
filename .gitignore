@@ -1,7 +1,10 @@
 # Testskripte und der alte Prototyp bleiben lokal
 tools/
 sparradar.html
-.claude/
+.claude/*
+!.claude/settings.json
+!.claude/hooks/
+!.claude/skills/
 __pycache__/
 android/.gradle/
 android/build/
