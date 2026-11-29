@@ -103,8 +103,11 @@ def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
-def http(url, cookie=None):
-    headers = {"User-Agent": UA, "Accept-Language": "de-DE,de;q=0.9"}
+UA_URL = "SparRadar/1.0 (+https://tiry38.github.io/sparradar/)"  # ehrlicher Name mit Kontakt-Adresse (edeka.de)
+
+
+def http(url, cookie=None, ua=None):
+    headers = {"User-Agent": ua or UA, "Accept-Language": "de-DE,de;q=0.9"}
     if cookie:
         headers["Cookie"] = cookie
     req = urllib.request.Request(url, headers=headers)
@@ -1359,6 +1362,84 @@ def scheck_pick(rows, kd):
     return [r for r in rows if r.get("fid") in keep]
 
 
+# ---------- edeka.de Marktseiten (v166, Tiry 29.11.: „ganz tief suchen, manche Märkte haben zu wenig“) ----------
+# Jeder EDEKA-/Marktkauf-Markt hat auf edeka.de eine eigene Angebotsseite mit dem KOMPLETTEN Wochenprospekt
+# (Jockgrim 214, Scheck-In Wörth 386 Angebote; kaufDA zeigt je Händlerseite nur 16). robots.txt erlaubt /maerkte/
+# (29.11. geprüft). Name, Preis, App-Preis, Grundpreis, „niedrigster Preis der letzten 30 Tage“ und Produktbild
+# stehen im HTML (Dialog je Angebot + Tracking-JSON). Sonntags steht dort schon die neue Woche.
+# Früher (Anfang November) antwortete edeka.de auf automatische Abrufe mit 403 – klappt es nicht, Log und weiter.
+EDEKA_MKT = {"edeka": "045173", "scheck": "043378"}  # EDEKA Johansen Jockgrim, Marktkauf Scheck-in Wörth
+EK_TAIL = re.compile(r"\s*(?:Grundpreis|Niedrigster Gesamtpreis|APP-Angebot|Diese Artikel|Artikel sind in|Mit PAYBACK|Nicht mit anderen).*$", re.S)
+
+
+def ek_num(x):
+    try:
+        return float(str(x).replace(",", "."))
+    except (TypeError, ValueError):
+        return None
+
+
+def fetch_edeka_de():
+    import html as H
+    out = []
+    for store, mid in EDEKA_MKT.items():
+        if out:
+            time.sleep(PAUSE)
+        page = http(f"https://www.edeka.de/maerkte/{mid}/angebote/", ua=UA_URL) or ""
+        m = re.search(r"Gültig vom\s*(?:<[^>]+>\s*)*(\d\d)\.(\d\d)\.(\d{4})\s*(?:<[^>]+>\s*)*bis zum\s*(?:<[^>]+>\s*)*(\d\d)\.(\d\d)\.(\d{4})", page)
+        if not m:
+            log(f"  edeka.de {store}: keine Angebotsseite ({len(page)} Zeichen)")
+            continue
+        start = f"{m.group(3)}-{m.group(2)}-{m.group(1)}"
+        end = f"{m.group(6)}-{m.group(5)}-{m.group(4)}"
+        thu = (dt.date.fromisoformat(start) + dt.timedelta(days=3)).isoformat()
+        n0 = len(out)
+        for d, i in re.findall(r'(<dialog id="dialog-angebot-([^"]+)".*?</dialog>)', page, re.S):
+            ev = re.search(r'data-tracking-event="([^"]+)"', d)
+            try:
+                ev = json.loads(H.unescape(ev.group(1)))[1] if ev else {}
+            except (ValueError, IndexError, TypeError):
+                ev = {}
+            t = re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", d))).strip()
+            name = re.sub(r"\s+", " ", str(ev.get("promotion_item_name") or "")).strip()
+            fest = [ek_num(x) for x in re.findall(r"(?:Festpreis|Rabattierter Preis) von (\d+[.,]\d+)", t)]
+            app = [ek_num(x) for x in re.findall(r"App Preis von (\d+[.,]\d+)", t)]
+            price = fest[0] if fest else (app[0] if app else None)
+            if not name or not price:
+                continue  # PAYBACK-Punkte, „10 % auf …“-Aktionen ohne Preis
+            st, desc = start, ""
+            mm = re.match(r"(Ab (Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag)[^:]*|[A-ZÄÖÜ][\wäöüß -]{2,40}):\s*(.+)", name)
+            if mm:
+                name, desc = mm.group(3).strip(), mm.group(1)
+                if mm.group(2) == "Donnerstag":
+                    st = thu
+            k = t.find("€", t.find(" von "))
+            body = EK_TAIL.sub("", t[k + 1:] if k > 0 else "")
+            body = re.sub(r"^\s*(?:\d+[.,]\d+\s*)?(?:-\d+%\s*)?(?:Rabattierter Preis von [\d.,]+€\s*)?\(Insgesamt -\d+% Rabatt\)\s*", "", body).strip(" .•")
+            desc = ", ".join(x for x in (desc, body) if x)
+            gp = re.search(r"Grundpreis(?: ohne App)?:\s*(1\s*(?:kg|l|Liter|Stück|St\.?)\s*=\s*(?:€\s*)?\d+[.,]\d+)", t)
+            low = re.search(r"Niedrigster Gesamtpreis der letzten 30 Tage:\s*(\d+[.,]\d+)", t)
+            old = ek_num(low.group(1)) if low else None
+            k = page.find(f'href="#angebot-{i}"')
+            im = re.search(r'src="(https://offer-images\.api\.edeka/[^"?]+)', page[k:k + 8000]) if k >= 0 else None
+            cat = ev.get("promotion_item_category")
+            o = offer(store, name, price, desc=desc, base=gp.group(1).replace("€", "") if gp else desc,
+                      old=old if old and old > price else None, uvp=False,
+                      app=app[0] if app and fest and app[0] < price else None,
+                      img=f"{im.group(1)}?imwidth=550" if im else None, img_large=f"{im.group(1)}?imwidth=1100" if im else None,
+                      start=st, end=end or (ev.get("promotion_item_expiration_date") or "")[:10],
+                      src="edeka.de", url=f"https://www.edeka.de/maerkte/{mid}/angebote/",
+                      food=cat != "Non-Food", cats=[cat] if cat and cat != "Sonstiges" else None)
+            if o:
+                o["pa"] = 1  # gleicher Artikel von kaufDA (mit Marke/Prospekt-ID) hat Vorrang -> pa_dedupe
+                o["ek"] = 1
+                out.append(o)
+                SEEN_NAMES.setdefault(name, o["img"])
+                SEEN_ST.setdefault(name, store)
+        log(f"  edeka.de {store}: {len(out) - n0} Angebote ({start} – {end})")
+    return out
+
+
 def load_scheck(kd=()):
     """Scheck-In-Prospekt, aus den Seitenbildern gelesen (fetch_scheck.py -> docs/data/scheck-ocr.json).
     kaufDA zeigt davon nur 16 Angebote; doppelte zu kaufDA fallen über pa_dedupe raus."""
@@ -1419,7 +1500,7 @@ def pa_dedupe(offers):
     keep, drop = [], 0
     for o in offers:
         if o.get("pa"):
-            t = toks(o)
+            t = toks(o) if not o.get("ek") else toks({"n": o["n"]})  # edeka.de: Name enthält die Marke, Text ist lang
             # aus dem Prospekt gelesene Namen sind oft länger („Familienbraten oder Schweinerücken“) -> reicht, wenn
             # die kaufDA-Wörter weitgehend drinstecken
             if t and any(len(t & k) >= max(1, round(min(len(t), len(k)) * 0.6) if o.get("ocr") else round(len(t) * 0.6))
@@ -1997,7 +2078,7 @@ def main():
 
     threads = [threading.Thread(target=run, args=a) for a in
                (("Lidl", fetch_lidl), ("Aldi", fetch_aldi), ("Vorschau", fetch_previews),
-                ("prospektangebote", fetch_prospektangebote))]
+                ("prospektangebote", fetch_prospektangebote), ("edeka.de", fetch_edeka_de))]
     for t in threads:
         t.start()
     run("kaufDA", fetch_kaufda)
@@ -2012,9 +2093,11 @@ def main():
             time.sleep(10)
         else:
             log("  ! Scheck-In-Prospekt noch nicht fertig gelesen – letzter Stand wird genommen")
-    run("Scheck-In-Prospekt", lambda: load_scheck(results.get("kaufDA") or []))
+    # v166: edeka.de zeigt den ganzen Scheck-In-Prospekt als Text -> die Texterkennung der Seitenbilder nur noch als Ersatz
+    ek_sc = sum(o["s"] == "scheck" for o in results.get("edeka.de") or [])
+    run("Scheck-In-Prospekt", lambda: load_scheck(results.get("kaufDA") or []) if ek_sc < 50 else [])
     run("Zookauf-Prospekt", load_zookauf)
-    new = pa_dedupe([o for name in ("Lidl", "Aldi", "kaufDA", "Vorschau", "prospektangebote", "Scheck-In-Prospekt", "Zookauf-Prospekt") for o in results.get(name, [])])
+    new = pa_dedupe([o for name in ("Lidl", "Aldi", "kaufDA", "Vorschau", "prospektangebote", "edeka.de", "Scheck-In-Prospekt", "Zookauf-Prospekt") for o in results.get(name, [])])
     # Sortiment-Abgleich: Jeder Abruf baut die Liste neu auf – neue Artikel kommen dazu, verschwundene fliegen raus.
     # Ausnahme: Liefert ein Markt plötzlich fast nichts (Seite kurz down, Sperre, Umbau), bleiben seine noch gültigen
     # alten Angebote stehen, statt dass der ganze Markt bis zum nächsten Abruf leer ist.
