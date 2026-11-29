@@ -218,7 +218,7 @@ Suche nur in Angeboten · Filter nach Markt und Kategorie · Sortierung nach Ers
 
 ## Wochen-Titelblatt (v159, 21.11., Tiry: High-Impact/Editorial/Awwwards; Grün bleibt, „große Bühne“)
 - Skills: frontend-design, impeccable (Binärprogramm in Sitzung gesperrt, Regeln aus den Dateien), apple-design, web-design-guidelines.
-- `kracherBtn()` baut `.kracher.kv`: `.kv-pic` (weißer `.kv-spot` + Produktfoto `multiply`, Weiß per `brightness` geglättet – **kein drop-shadow auf Fotos**, sonst Kasten), `.kv-stamp` (drehender SVG-Rundtext „Kracher der Woche“ + Rabatt), `.kv-txt` (Preis als Schlagzeile, max. 6rem). Kein Etikett über Überschriften (impeccable-Verbot).
+- `kracherBtn()` baut `.kracher.kv`: `.kv-pic` (weißer `.kv-spot` + Produktfoto `multiply`, Weiß per `brightness` geglättet – **kein drop-shadow auf Fotos**, sonst Kasten), `.kv-stamp` (drehender SVG-Rundtext „Kracher der Woche“ + Rabatt), `.kv-txt` (Preis als Schlagzeile, PC 3,6rem). **Balken kompakt (29.11., Tiry: „viel zu groß“): PC ca. 180 px hoch, Handy ca. 255 px – nicht wieder vergrößern.**. Kein Etikett über Überschriften (impeccable-Verbot).
 - Bewegung: Auftritt `kv-in` nur beim ersten Aufbau (`KV_SEEN`); PC: Maus kippt Foto/Stempel (`--mx/--my`, Zeiger-Listener in app.js); Handy: Foto-Parallax per `animation-timeline:view()`. Alles aus bei „weniger Bewegung“.
 - `morphOpen()`: Kartenbild fliegt per View Transition `sr-pic` ins Detailfenster.
 - Abschnitts-Überschriften `.meta h2` clamp(1.75–2.6rem), `-0.035em`.
