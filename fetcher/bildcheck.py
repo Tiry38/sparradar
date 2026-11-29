@@ -36,7 +36,7 @@ MIN_S = 0.20      # Ersatz muss mindestens so gut passen
 SUS_GAP = 0.06    # Verdacht: Bild passt so viel besser zu einem anderen Artikel …
 SUS_RANK = 12     # … und der eigene Name steht nicht unter den besten 12 des Markts
 KEEP_DAYS = 60
-VERSION = 4
+VERSION = 5
 
 
 def log(*a):
@@ -283,6 +283,8 @@ def main():
                 if ce is None or fr:  # nie ein ähnliches Produkt aus einem anderen Markt
                     continue
                 if ad(ce) > min(ad_own + 0.015, max(ad_own, 0.0) + 0.01) - (0.02 if ad_own < 0 else 0):  # nie ein Werbeschnipsel statt eines saubereren Fotos
+                    continue
+                if not (suspect or weak) and ad(ce) > -0.01:  # eigenes Bild ok -> nur eindeutig saubere Fotos
                     continue
                 s = float(ce @ T[ti])
                 if s > best_s:
