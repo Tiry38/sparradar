@@ -86,6 +86,26 @@ jobs:
           pip install -q rembg onnxruntime numpy opencv-python-headless
           U2NET_HOME="$HOME/.u2net" python fetcher/showroom.py || true
 
+      # Bild-Prüfer (KI, CLIP mehrsprachig): passt das Foto zum Artikel? Sonst Foto DESSELBEN Artikels aus anderer
+      # Quelle (anderer Markt, Namens-Bilder). Jedes Bild+Name nur einmal (Gedächtnis docs/data/img-ai.json).
+      - name: KI-Modell für den Bild-Prüfer (Zwischenspeicher)
+        if: steps.gate.outputs.skip != '1'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: clip-xlmr-b32-laion5b-v1
+
+      - name: Bilder prüfen (KI)
+        if: steps.gate.outputs.skip != '1'
+        continue-on-error: true
+        timeout-minutes: 40
+        env:
+          SR_BC_MINUTES: "25"
+        run: |
+          pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          pip install -q open_clip_torch transformers sentencepiece pillow
+          python fetcher/bildcheck.py || true
+
       - name: Daten speichern
         if: steps.gate.outputs.skip != '1'
         run: |

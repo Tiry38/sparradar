@@ -203,6 +203,10 @@ def add_seen():
         f.showroom.apply(offers)
     except Exception as e:
         f.log("  ! Showroom-Bilder:", repr(e))
+    try:
+        f.bildcheck.apply(offers)
+    except Exception as e:
+        f.log("  ! Bild-Prüfer:", repr(e))
     counts = {}
     for o in offers:
         counts[o["s"]] = counts.get(o["s"], 0) + 1

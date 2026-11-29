@@ -256,6 +256,17 @@ const hay = o => o._hay ??= [o.n,o.b,sname(o.s)].map(norm).join(" "); // Felder 
 // Beschreibung nur ohne Werbetext: „ideal zu Bratkartoffeln“, „mit Parmesan“, „aus der Region“ sagen nichts darüber, WAS der Artikel ist
 // (Merkliste „Kartoffeln“ fand sonst die Gurkensülze). Sorten-Angaben („oder Der Sahnige Frischkäse“, „versch. Sorten“) bleiben.
 const D_AD=/(^|\s)(mit|zu|zum|zur|ideal|passt|perfekt|aus|für|fuer|lecker|ohne|statt|garniert|verfeinert|gefüllt|gefuellt|serviert|schmeckt|genuss|spezialität|tipp)(\s|$)/i;
+// Beschreibung schön anzeigen (nur Anzeige, Daten bleiben): Grundpreis „1 kg = 9,68 €“, ohne „Festpreis von …“, „·“ statt „;“
+const dNice=o=>{if(o._dn!==undefined)return o._dn;let d=String(o.d||"").trim();
+  d=d.replace(/^\d+[.,]\d+\s*(?:€\s*)?(?:Festpreis|App[- ]?Preis|Rabattierter Preis|Aktionspreis)\s+von\s+\d+[.,]\d+\s*€?\s*/i,"")
+   .replace(/(^|[\s(])-\.(\d\d)\b/g,"$10,$2")
+   .replace(/\(\s*(1\s*(?:kg|l|L|Liter|m|Stück|Stk\.?|WL|Wl|100\s*g|100\s*ml)\s*=\s*[\d.,]+\s*€?)\s*\)/g,"$1")
+   .replace(/\b(?:kg|Liter|l)-Preis:?\s*([\d.,]+)/gi,(m,v)=>"1 "+(/^kg/i.test(m)?"kg":"l")+" = "+v)
+   .replace(/(1\s*(?:kg|l|L|Liter|m|Stück|Stk\.?|WL|Wl|100\s*g|100\s*ml)\s*=\s*)(\d+[.,]\d\d(?:\s*\/\s*\d+[.,]\d\d)*)(?![\d€])(?!\s*€)/g,(m,a,v)=>`${a}${v.replace(/\./g,",").replace(/\s*\/\s*/g," / ")} €`)
+   .replace(/(Normalpreis:?\s*)(\d+)[.](\d\d)\b/gi,"$1$2,$3 €").replace(/(\d,\d\d)\/(Stk|Stück)/g,"$1 €/$2")
+   .replace(/(\S)\s+(1\s*(?:kg|l|L|Liter|m|Stück|Stk\.?|100\s*g|100\s*ml)\s*=)/g,"$1 · $2")
+   .replace(/\s*;\s*(?=\S)/g," · ").replace(/[\s;,·]+$/,"").replace(/(zzgl\.?\s*)(\d+)[.,](\d\d)\s*€?\s*Pfand/gi,"$1$2,$3 € Pfand").replace(/(preis[^:]{0,40}:\s*)(\d+)\.(\d\d)\b(?!\s*€)/gi,"$1$2,$3 €").replace(/\b([A-Za-zÄÖÜäöüß]{4,})\s+\1\b/gi,"$1").replace(/,\s*·/g," ·").replace(/·(\s*·)+/g,"·").replace(/\s{2,}/g," ").replace(/\.\s*·/g," ·");
+  if(/^[a-zäöü]/.test(d))d=d[0].toUpperCase()+d.slice(1);return o._dn=d};
 const dClean = o => o._dc ??= (o.d||"").split(/[,;]|\.\s/).filter(x=>!D_AD.test(x.trim())).join(", ");
 const hayD = o => o._hayD ??= norm(dClean(o));
 // genauer Kategoriename (z. B. „Katzenfutter“, „Getränke“) findet die ganze Kategorie
@@ -762,7 +773,7 @@ const APP_URL="https://tiry38.github.io/sparradar/",APK_URL="https://github.com/
 const waLink = t => "https://wa.me/?text="+encodeURIComponent(t);
 function listText(){const items=S.list.map(byId).filter(Boolean),g={};items.forEach(o=>(g[o.s]=g[o.s]||[]).push(o));
   const ex=S.extra.length?"\n\nSONSTIGES\n"+S.extra.map(x=>"- "+(qty(x.id)>1?qty(x.id)+"× ":"")+x.n+(x.p?" "+eur(x.p*qty(x.id)):paidOf(x)?" ca. "+eur(extraT(x)):"")).join("\n"):"";
-  return "🛒 Einkaufszettel\n\n"+Object.entries(g).map(([s,os])=>sname(s).toUpperCase()+"\n"+os.map(o=>`- ${qty(o.id)>1?qty(o.id)+"× ":""}${o.n}${o.d?" ("+o.d+")":""} ${eur(lineP(o))}${pf(o)?` + ${eur(linePf(o))} Pfand`:""}${needAct(o)&&!isAct(o)?` (mit ${appName(o)||"App"}: ${eur(r2(finTill(o,true)*qty(o.id)))})`:""}`).join("\n")).join("\n\n")+ex}
+  return "🛒 Einkaufszettel\n\n"+Object.entries(g).map(([s,os])=>sname(s).toUpperCase()+"\n"+os.map(o=>`- ${qty(o.id)>1?qty(o.id)+"× ":""}${o.n}${o.d?" ("+dNice(o)+")":""} ${eur(lineP(o))}${pf(o)?` + ${eur(linePf(o))} Pfand`:""}${needAct(o)&&!isAct(o)?` (mit ${appName(o)||"App"}: ${eur(r2(finTill(o,true)*qty(o.id)))})`:""}`).join("\n")).join("\n\n")+ex}
 const WA_ICON='<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2Zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3Z"/></svg>';
 
 // ---------- Ansichten ----------
@@ -787,7 +798,7 @@ function card(o,bestIds){
   return `<article class="card" data-detail="${esc(o.id)}" tabindex="0" aria-label="${esc(o.n)}: Details anzeigen" style="--sc:${(STORES[o.s]||{}).c||"#6B7280"}">${thumb(o)}
    <div class="body">
    <span class="store">${esc(sname(o.s))}${o.b?" · "+esc(o.b):""}${o.pv?' <em class="pvtag" title="Vorschau – der Prospekt deines Markts ist noch nicht online">Vorschau</em>':""}${isNew(o)?' <em class="newtag" title="Neu seit deinem letzten Besuch">Neu</em>':""}</span>
-   <div class="name">${esc(o.n)}<small>${esc(o.d||"")}</small></div>
+   <div class="name">${esc(o.n)}<small>${esc(dNice(o))}</small></div>
    ${o.ao?`<span class="aonly">${IC.bag}Preis nur mit ${esc(o.ao)}</span>`:""}
    <div class="pricerow">${o.bo?`<div class="bonustag"><b>${eur(o.bo)}</b><small>Bonus-Guthaben</small></div>`:`<div class="tag" aria-label="${eur(o.p)}">${tagHTML(o.p)}</div>`}
      <div class="was">${o.o?`<s>${wasLbl(o)} ${eur(o.o)}</s>`:perk(o)&&perk(o).w?`<s>${perk(o).s}</s>`:perk(o)?`<span class="perk">▼ ${perk(o).s}</span>`:cmpPrice(o)?`<span class="cmpp${cmpPrice(o).hi?" hi":""}" title="${esc(cmpPrice(o).l)}">${esc(cmpPrice(o).s)}</span>`:""}<span class="gp">${unitTxt(o)}</span>${bestIds.has(o.id)?'<br><span class="best">Bester Grundpreis</span>':""}</div></div>
@@ -930,7 +941,7 @@ function scanResultHTML(full,brand,name){
   if(!hits.length&&brand){hits=searchOffers(wo,brand);how="Andere Angebote der Marke "+brand}
   hits=hits.sort((a,b)=>fin(a)-fin(b)).slice(0,12);
   const on=S.watch.some(w=>norm(w.k)===norm(full));
-  return `${hits.length?`<h4>${esc(how)} im Angebot</h4>${hits.map(o=>`<button class="cmprow" data-detail="${esc(o.id)}">${sb(o.s)}<span class="cn">${esc(o.n)}<small>${esc(sname(o.s))}${o.d?" · "+esc(o.d):""}</small></span><span class="cp"><b>${eur(fin(o))}</b>${offPct(o)?`<small>−${offPct(o)} %</small>`:""}</span></button>`).join("")}`
+  return `${hits.length?`<h4>${esc(how)} im Angebot</h4>${hits.map(o=>`<button class="cmprow" data-detail="${esc(o.id)}">${sb(o.s)}<span class="cn">${esc(o.n)}<small>${esc(sname(o.s))}${o.d?" · "+esc(dNice(o)):""}</small></span><span class="cp"><b>${eur(fin(o))}</b>${offPct(o)?`<small>−${offPct(o)} %</small>`:""}</span></button>`).join("")}`
     :`<p><b>Gerade nicht im Angebot.</b> Setz ihn auf die Merkliste, dann siehst du es, sobald ein Markt ihn reduziert.</p>`}
    ${full?(on?`<p class="cmp-sub">✓ „${esc(full)}“ ist auf deiner Merkliste.</p>`:`<button class="btn" data-watchname="${esc(full)}">${IC.star}„${esc(full)}“ merken</button>`):""}`}
 function renderScan(){const list=Scan.mode==="list";
@@ -1052,7 +1063,7 @@ function renderDetail(){
    <div class="dinfo">
     ${o.b?`<span class="store">${esc(o.b)}</span>`:""}
     <h3 class="dtitle">${esc(o.n)}</h3>
-    ${o.d?`<p class="dsub">${esc(o.d)}</p>`:""}
+    ${o.d?`<p class="dsub">${esc(dNice(o))}</p>`:""}
     ${o.ocr?`<p class="dsub">📖 Aus dem Prospekt gelesen – Name und Preis bitte kurz im Prospektbild prüfen (zweites Bild = ganze Seite).</p>`:""}
     ${o.ao?`<span class="aonly">${IC.bag}Preis nur mit ${esc(o.ao)}</span>`:""}
     <div class="dprice">${o.bo?`<div class="bonustag"><b>${eur(o.bo)}</b><small>Bonus-Guthaben</small></div>`:`<div class="tag xl">${tagHTML(fin(o))}</div>`}
@@ -1091,6 +1102,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  167:["Schönere Beschreibungen: Grundpreise einheitlich („1 kg = 9,68 €“), ohne doppelte Preisangaben und Zeichensalat.","Neuer Bild-Prüfer: Eine KI kontrolliert jedes Angebotsbild. Passt ein Foto nicht zum Artikel (z. B. Eis statt Croissant), kommt automatisch ein passendes Foto desselben Artikels."],
   166:["Edeka und Scheck-In: Jetzt steht der ganze Wochenprospekt in der App – direkt von edeka.de, mit App-Preisen und Grundpreisen (Edeka rund 190 statt 120 Angebote, Scheck-In rund 370 statt 60)."],
   165:["Lidl, Netto und Aldi: Die Angebote der nächsten Woche erscheinen jetzt früher – oft schon eine Woche vorher. Sie sind als Vorschau markiert und werden ersetzt, sobald der Markt sie offiziell zeigt."],
   164:["Prospekt-Ausschnitte werden zu echten Produktfotos: SparRadar stellt den Artikel frei und zeigt ihn auf weißem Grund mit Schatten – so wie die anderen Bilder des Markts. Das Original findest du als zweites Bild.","Neuer, ruhiger Hintergrund mit feinen Radar-Ringen."],
@@ -1301,7 +1313,7 @@ function renderKracher(){
   const lows=r.filter(o=>verdict(o).t==="low").slice(0,5),fakes=weekOffers().filter(o=>verdict(o).t==="fake").slice(0,5);
   const plan=weekPlan();
   const drow=o=>`<div class="drow" data-detail="${esc(o.id)}"><div class="mini" style="--cc:${CC[o.c]||CC.sonstiges}">${imgTag(o)}</div>
-    <div class="t">${esc(o.n)}<small>${esc(sname(o.s))}${o.b?" · "+esc(o.b):""} · ${esc(o.d||"")}</small><div class="pills">${offPct(o)?`<span class="pill of">−${offPct(o)} %</span>`:""}${steps(o).filter(s=>!["base","of"].includes(s.t)).map(s=>`<span class="pill ${s.t==="cb"?"cb":""}">${esc(s.l)}</span>`).join("")}</div></div>
+    <div class="t">${esc(o.n)}<small>${esc(sname(o.s))}${o.b?" · "+esc(o.b):""} · ${esc(dNice(o))}</small><div class="pills">${offPct(o)?`<span class="pill of">−${offPct(o)} %</span>`:""}${steps(o).filter(s=>!["base","of"].includes(s.t)).map(s=>`<span class="pill ${s.t==="cb"?"cb":""}">${esc(s.l)}</span>`).join("")}</div></div>
     <div class="pr"><b>${eur(fin(o))}</b>${ref(o)>fin(o)?`<s>${eur(ref(o))}</s>`:""}</div></div>`;
   return `<div class="sheet" role="dialog" aria-modal="true" aria-label="Kracher">
    <div class="sheet-h"><span style="width:38px;height:38px;border-radius:11px;background:#E5332A;color:#FFE27A;display:grid;place-items:center;transform:rotate(-8deg)">${IC.flame}</span><h2>Kracher ${S.week?nextShort():"der Woche"}</h2><button class="ibtn" id="closeSheet" aria-label="Schließen">${IC.x}</button></div>

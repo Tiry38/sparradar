@@ -20,6 +20,7 @@ import time
 import urllib.error
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bildcheck  # noqa: E402  (KI-Bild-Prüfer, siehe fetcher/bildcheck.py)
 import showroom  # noqa: E402  (Showroom-Bilder, siehe fetcher/showroom.py)
 import urllib.parse
 import urllib.request
@@ -2028,6 +2029,12 @@ def write_offers(offers):
         showroom.apply(offers)  # schon erzeugte Showroom-Bilder sofort nutzen
     except Exception as e:
         log("  ! Showroom-Bilder:", repr(e))
+    try:
+        n = bildcheck.apply(offers)  # Ersatzbilder des KI-Bild-Prüfers (fetcher/bildcheck.py) sofort wieder setzen
+        if n:
+            log(f"  KI-Ersatzbilder: {n}")
+    except Exception as e:
+        log("  ! Bild-Prüfer:", repr(e))
     counts = {}
     for o in offers:
         counts[o["s"]] = counts.get(o["s"], 0) + 1
