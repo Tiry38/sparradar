@@ -22,9 +22,10 @@
     const cv = document.createElement("canvas");
     cv.id = "fxbg"; cv.setAttribute("aria-hidden", "true");
     const gl = cv.getContext("webgl", { alpha: false, antialias: false, depth: false, powerPreference: "low-power" });
-    if (!gl) return;
+    if (!gl || !gl.getExtension("OES_standard_derivatives")) return;
     const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
-    const fs = `precision mediump float;
+    const fs = `#extension GL_OES_standard_derivatives : enable
+precision highp float;
 uniform vec2 r;uniform float t;uniform vec2 m;uniform float d;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
@@ -32,30 +33,50 @@ float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
 float gw(vec2 p,vec2 c,float s){vec2 q=p-c;return exp(-dot(q,q)/(s*s));}
 void main(){
- /* v164 (Tiry 29.11.: „Hintergrund moderner“): ruhiger Verlaufs-Nebel statt Marmor-Muster,
-    dazu feine Radar-Ringe oben rechts (SparRadar) und leichte Körnung. Steht still. */
+ /* v167 (Tiry 29.11.: „dunkel, edel, futuristisch, wie 2070, nicht grün“):
+    Obsidian-Schwarz mit Indigo-/Cyan-Nebel, Sternenstaub, Horizont-Licht und
+    feinem Perspektiv-Raster unten, Radar-Ringe oben rechts. Steht still (ein Bild). */
  vec2 uv=gl_FragCoord.xy/r;float ar=r.x/r.y;vec2 p=vec2(uv.x*ar,uv.y);
- vec2 mm=(m-.5)*.04;
- vec3 base=mix(vec3(.957,.976,.965),vec3(.018,.036,.028),d);
- vec3 c1=mix(vec3(.30,.86,.52),vec3(.09,.55,.29),d);
- vec3 c2=mix(vec3(.38,.86,.84),vec3(.03,.42,.42),d);
- vec3 c3=mix(vec3(1.,.88,.52),vec3(.42,.32,.06),d);
- vec3 c4=mix(vec3(.70,.92,.60),vec3(.06,.30,.20),d);
- vec3 c5=mix(vec3(.62,.80,1.),vec3(.06,.18,.36),d);
+ float px=1./r.y;
+ /* Grundton: oben minimal heller (Tiefe) */
+ vec3 base=mix(mix(vec3(.93,.94,.965),vec3(.965,.968,.98),uv.y),mix(vec3(.010,.011,.018),vec3(.022,.026,.045),uv.y),d);
  vec3 col=base;
- col=mix(col,c1,gw(p,vec2(.02*ar,1.02)+mm,.62)*mix(.72,.70,d));
- col=mix(col,c2,gw(p,vec2(.98*ar,.86)-mm,.55)*mix(.55,.62,d));
- col=mix(col,c3,gw(p,vec2(.62*ar,.42),.38)*mix(.30,.30,d));
- col=mix(col,c4,gw(p,vec2(.10*ar,.06),.55)*mix(.55,.60,d));
- col=mix(col,c5,gw(p,vec2(.92*ar,.02),.45)*mix(.28,.40,d));
- vec2 rc=vec2(.88*ar,1.04);vec2 rq=p-rc;float rho=length(rq);
- float fade=exp(-rho*1.35);
- float ring=1.-smoothstep(0.,.012+rho*.004,abs(fract(rho*6.5+.5)-.5)/6.5);
- vec3 rcol=mix(vec3(.08,.50,.27),vec3(.45,.95,.65),d);
- col=mix(col,rcol,ring*fade*mix(.10,.13,d));
- float ang=atan(rq.y,rq.x);float sw=smoothstep(.0,1.1,mod(ang+2.55,6.2832))*(1.-step(1.1,mod(ang+2.55,6.2832)));
- col=mix(col,rcol,sw*fade*mix(.10,.12,d));
- col+=(h(gl_FragCoord.xy*1.3)-.5)*mix(.014,.018,d);
+ float w=fbm(p*1.8+vec2(3.1,7.4));float w2=fbm(p*4.2-vec2(1.3,2.2));
+ /* Nebel: Indigo, Cyan, Violett, ein Hauch Smaragd (Marke) */
+ vec3 n1=mix(vec3(.80,.82,.98),vec3(.14,.12,.42),d);
+ vec3 n2=mix(vec3(.78,.93,.97),vec3(.02,.30,.40),d);
+ vec3 n3=mix(vec3(.93,.84,.97),vec3(.30,.06,.34),d);
+ vec3 n4=mix(vec3(.84,.95,.90),vec3(.02,.20,.13),d);
+ col=mix(col,n1,gw(p,vec2(.12*ar,.92),.58)*(.55+.45*w)*mix(.55,.55,d));
+ col=mix(col,n2,gw(p,vec2(.95*ar,.80),.50)*(.50+.50*w2)*mix(.50,.45,d));
+ col=mix(col,n3,gw(p,vec2(.80*ar,.12),.42)*(.45+.55*w)*mix(.35,.30,d));
+ col=mix(col,n4,gw(p,vec2(.05*ar,.10),.40)*(.5+.5*w2)*mix(.30,.28,d));
+ /* Sternenstaub (nur dunkel), zwei Ebenen */
+ for(int k=0;k<2;k++){float sc=k==0?90.:170.;vec2 g=gl_FragCoord.xy/(r.y/sc);vec2 id=floor(g);vec2 f=fract(g)-.5;
+  float rnd=h(id+float(k)*17.);if(rnd>.965){vec2 o=vec2(h(id+3.1),h(id+7.7))-.5;float dd=length(f-o*.6);
+  float b=smoothstep(.09,0.,dd)*(rnd-.965)/.035;col+=vec3(.75,.85,1.)*b*(k==0?.55:.30)*d*smoothstep(.25,.6,uv.y);}}
+ /* Horizont-Licht + Perspektiv-Raster unten */
+ float hz=.30;float dy=hz-uv.y;
+ vec3 gc=mix(vec3(.35,.45,.70),vec3(.30,.85,1.),d);
+ col+=gc*exp(-abs(dy)*48.)*mix(.10,.16,d)*smoothstep(0.,.5,1.-abs(uv.x-.5)*1.4);
+ col+=gc*exp(-abs(dy)*9.)*mix(.03,.05,d);
+ if(dy>0.){float z=.22/dy;float x=(uv.x-.5)*ar*z;
+  float lx=abs(fract(x*1.6)-.5)/(1.6*fwidth(x));
+  float lz=abs(fract(z*.9)-.5)/(.9*fwidth(z));
+  float ln=1.-min(min(lx,lz),1.);
+  float fade=smoothstep(0.,.06,dy)*exp(-z*.10)*smoothstep(.0,.25,1.-abs(uv.x-.5)*1.1);
+  col=mix(col,gc,ln*fade*mix(.10,.22,d));}
+ /* Radar oben rechts (SparRadar): feine Ringe + Sweep */
+ vec2 rc=vec2(.90*ar,1.02);vec2 rq=p-rc;float rho=length(rq);float rf=exp(-rho*1.6);
+ float ring=1.-smoothstep(0.,1.4*px,abs(fract(rho*7.+.5)-.5)/7.);
+ vec3 rcol=mix(vec3(.40,.45,.65),vec3(.55,.85,1.),d);
+ col=mix(col,rcol,ring*rf*mix(.10,.16,d));
+ float ang=atan(rq.y,rq.x);float a2=mod(ang+2.55,6.2832);float sw=exp(-a2*2.2)*smoothstep(0.,.04,a2)*smoothstep(1.,.25,rho);
+ col=mix(col,rcol,sw*rf*mix(.07,.12,d));
+ /* Vignette + Körnung gegen Streifen */
+ float vg=smoothstep(1.25,.35,length((uv-.5)*vec2(ar*.8,1.)));
+ col*=mix(1.,.55+.45*vg,d);
+ col+=(h(gl_FragCoord.xy*1.3)-.5)*mix(.012,.016,d);
  gl_FragColor=vec4(col,1.);}`;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
     const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
@@ -68,7 +89,7 @@ void main(){
     const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
     const U = k => gl.getUniformLocation(pr, k), uR = U("r"), uT = U("t"), uM = U("m"), uD = U("d");
     const dk = matchMedia("(prefers-color-scheme: dark)");
-    const SCALE = FINE ? .5 : .35; // innen klein rechnen, CSS skaliert weich hoch
+    const SCALE = Math.min(devicePixelRatio || 1, 2); // steht still -> einmal scharf in voller Auflösung zeichnen
     const size = () => { cv.width = Math.max(2, Math.round(innerWidth * SCALE)); cv.height = Math.max(2, Math.round(innerHeight * SCALE)); gl.viewport(0, 0, cv.width, cv.height); };
     size(); addEventListener("resize", size, { passive: true });
     document.body.prepend(cv);
