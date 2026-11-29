@@ -12,7 +12,9 @@ const STORES = {
   mueller:{n:"Müller",        m:"Mü", c:"#E8620C", opt:1, link:"https://www.mueller.de/", dom:"mueller.de"},
   scheck: {n:"Scheck-In Center",m:"SI",c:"#C4161C", opt:1, link:"https://www.scheck-in-center.de/", dom:"scheck-in-center.de"},
   // Zookauf Wörth (Tierbedarf): Prospekt von zookauf.de, nur bei Auswahl
-  zookauf:{n:"Zookauf",       m:"Zk", c:"#00968A", opt:1, link:"https://zookauf.de/seite/aktuelle-angebote", dom:"zookauf.de"}
+  zookauf:{n:"Zookauf",       m:"Zk", c:"#00968A", opt:1, link:"https://zookauf.de/seite/aktuelle-angebote", dom:"zookauf.de"},
+  // trinkgut Güngör Wörth (Getränkemarkt, Im Bruch 1): eigene Wochenangebote von trinkgut.de, für alle sichtbar
+  trinkgut:{n:"trinkgut",     m:"Tg", c:"#E30613", app:"trinkgut App", link:"https://www.trinkgut.de/markt/guengoer", dom:"trinkgut.de"}
 };
 const OPT = new Set(Object.keys(STORES).filter(k=>STORES[k].opt));
 const CATS = {obst:"Obst & Gemüse",fleisch:"Fleisch & Fisch",kuehl:"Milch, Käse & Eier",brot:"Brot & Backwaren",vorrat:"Vorrat",tk:"Tiefkühl",suess:"Süßes & Snacks",kaffee:"Kaffee & Tee",getraenke:"Getränke",katze:"Katzenfutter",drogerie:"Drogerie & Pflege",
@@ -865,7 +867,7 @@ function renderOffers(){
    ${r.length?`<div class="grid">${shown.map(o=>card(o,bestIds)).join("")}</div>${r.length>shown.length?`<button class="btn ghost more" id="more">${r.length-shown.length} weitere anzeigen</button>`:""}`:
     `<div class="empty"><b>Gerade nicht im Angebot</b>Setz den Begriff auf deine Merkliste. Sobald ein Markt ihn reduziert, siehst du es dort.<br><br><button class="btn" id="watchFromSearch">${IC.bell} „${esc(S.q.trim()||"Suche")}“ beobachten</button></div>`}
    ${S.q.trim()?moreArticles(r):""}
-   <div class="demo">${IC.bag}<span><b>Quellen:</b> Lidl und Aldi Süd direkt von deren Websites, Rewe, Netto, Edeka Jockgrim und dm aus den Prospekten bei kaufDA, Zookauf aus dem Prospekt auf zookauf.de. Ist der Prospekt deines Markts für nächste Woche noch nicht online, zeigt SparRadar eine „Vorschau“ (Edeka aus dem regionalen Prospekt bei kaufDA, Rewe aus dem allgemeinen Prospekt bei prospektewoche.de). Gezeigt werden alle Angebote: Lebensmittel, Getränke, Drogerie und auch Haushalt, Technik, Mode, Garten und mehr. Persönliche App-Coupons kann SparRadar nicht sehen. Prüfe sie vor dem Einkauf in der jeweiligen App.</span></div>`}
+   <div class="demo">${IC.bag}<span><b>Quellen:</b> Lidl und Aldi Süd direkt von deren Websites, Rewe, Netto, Edeka Jockgrim und dm aus den Prospekten bei kaufDA, Zookauf aus dem Prospekt auf zookauf.de, trinkgut (Getränkemarkt Güngör, Wörth) direkt von trinkgut.de. Ist der Prospekt deines Markts für nächste Woche noch nicht online, zeigt SparRadar eine „Vorschau“ (Edeka aus dem regionalen Prospekt bei kaufDA, Rewe aus dem allgemeinen Prospekt bei prospektewoche.de). Gezeigt werden alle Angebote: Lebensmittel, Getränke, Drogerie und auch Haushalt, Technik, Mode, Garten und mehr. Persönliche App-Coupons kann SparRadar nicht sehen. Prüfe sie vor dem Einkauf in der jeweiligen App.</span></div>`}
 
 // Suche: auch Artikel zeigen, die gerade nicht im Angebot sind, damit man sie auf die Merkliste setzen kann
 function moreArticles(shown){
@@ -1102,6 +1104,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  168:["Neuer Markt: trinkgut Wörth (Getränkemarkt Güngör, Im Bruch 1). Alle Wochenangebote – Bier, Wasser, Saft, Wein, Sekt und Spirituosen – mit App-Preisen und Pfand."],
   167:["Schönere Beschreibungen: Grundpreise einheitlich („1 kg = 9,68 €“), ohne doppelte Preisangaben und Zeichensalat.","Neuer Bild-Prüfer: Eine KI kontrolliert jedes Angebotsbild. Passt ein Foto nicht zum Artikel (z. B. Eis statt Croissant), kommt automatisch ein passendes Foto desselben Artikels."],
   166:["Edeka und Scheck-In: Jetzt steht der ganze Wochenprospekt in der App – direkt von edeka.de, mit App-Preisen und Grundpreisen (Edeka rund 190 statt 120 Angebote, Scheck-In rund 370 statt 60)."],
   165:["Lidl, Netto und Aldi: Die Angebote der nächsten Woche erscheinen jetzt früher – oft schon eine Woche vorher. Sie sind als Vorschau markiert und werden ersetzt, sobald der Markt sie offiziell zeigt."],
@@ -1936,7 +1939,7 @@ async function pdfText(file){const pdfjs=await import("./vendor/pdf/pdf.min.mjs"
     if(!tc.items.length){const vp=pg.getViewport({scale:2.5}),cv=document.createElement("canvas");cv.width=vp.width;cv.height=vp.height;
       await pg.render({canvasContext:cv.getContext("2d"),viewport:vp}).promise;const w=await loadOCR();out.push((await w.recognize(cv)).data.text)}}
   return out.join("\n")}
-const BON_MKT=[["scheck",/scheck-? ?in/i],["zookauf",/zoo ?kauf/i],["lidl",/\blidl\b|\bl[$i1!|]dl\b|lidl\.de|lidl plus|\bldl-\d|schwarz beteiligung/i],["aldi",/\baldi\b|aldi-?s[uü]d|aldi\.de/i],["rewe",/\brewe\b|rewe\.de|rewe markt/i],
+const BON_MKT=[["scheck",/scheck-? ?in/i],["trinkgut",/trinkgut|g[üu]ng[öo]r|getr[äa]nke ?oase/i],["zookauf",/zoo ?kauf/i],["lidl",/\blidl\b|\bl[$i1!|]dl\b|lidl\.de|lidl plus|\bldl-\d|schwarz beteiligung/i],["aldi",/\baldi\b|aldi-?s[uü]d|aldi\.de/i],["rewe",/\brewe\b|rewe\.de|rewe markt/i],
   ["netto",/\bnetto\b|netto-online|marken-?discount/i],["edeka",/\bedeka\b|edeka\.de|e center|e-center|marktkauf/i],["dm",/\bdm[- ]?drogerie|\bdm\.de\b|dm-drogerie markt|\bmein dm\b/i],
   ["mueller",/mueller\.de|drogerie ?m[üu]ller|m[üu]ller handels|m[üu]ller ltd/i]];
 const BON_TOT=/^(zu zahlen|zu bezahlen|summe|gesamt(?:summe|betrag)?|total|endsumme|betrag)\b/i;

@@ -651,7 +651,7 @@ def kd_store(it):
 
 
 APP_COND = re.compile(r"lidl\s*plus|app[- ]?preis|mit (der )?app|netto[- ]?app|payback|deutschlandcard|kundenkarte|coupon", re.I)
-APP_LABEL = {"lidl": "Lidl Plus", "edeka": "Edeka-App", "netto": "Netto-App", "rewe": "Rewe-App", "dm": "dm-App", "aldi": "Aldi-App", "mueller": "Müller-App", "zookauf": "Zookauf-Karte"}
+APP_LABEL = {"lidl": "Lidl Plus", "edeka": "Edeka-App", "netto": "Netto-App", "rewe": "Rewe-App", "dm": "dm-App", "aldi": "Aldi-App", "mueller": "Müller-App", "zookauf": "Zookauf-Karte", "trinkgut": "trinkgut-App"}
 APP_HINT = re.compile(r"(?:mit\s+(?:der\s+)?app|app[- ]preis|rewe\s+bonus|lidl\s+plus|netto[- ]app)[^0-9]{0,25}(\d+)[,.](\d\d)", re.I)
 
 
@@ -1441,6 +1441,90 @@ def fetch_edeka_de():
     return out
 
 
+# ---------- trinkgut Güngör Wörth (v168, Tiry 29.11.) ----------
+# Getränkemarkt Im Bruch 1, 76744 Wörth (trinkgut der EDEKA Südwest, eigener Prospekt – andere Preise als der bundesweite
+# trinkgut-Prospekt). trinkgut.de: robots.txt erlaubt alles außer Adressen mit „/?“ -> NICHT /angebote/?marketId=…,
+# sondern /angebote/ mit dem Cookie „market=<Markt-ID>“ (genau das setzt der Knopf „Als meinen Markt setzen“ im Browser).
+# Liste: Name, Preis, gekürzte Beschreibung, Bild, Abschnitt (Bier/Wein/…); Detailseiten /aktuelle-angebote/<slug>:
+# volle Beschreibung, App-Preis (trinkgut-App), Grundpreis. Gleiche Artikel wie im Markt-Prospekt (PDF, geprüft 29.11.).
+# wirlieferngetraenke.de (Lieferdienst) verbietet Produktseiten per robots.txt -> nicht nutzen; trinkgut.de hat kein
+# Preis-Sortiment (Sortiment-Seiten zeigen nur die Wochenangebote).
+TG_ID = "946825a0-303f-4cd7-9872-aa7159e6f0e9"
+TG_URL = "https://www.trinkgut.de/angebote/"
+TG_MARKT = "https://www.trinkgut.de/markt/guengoer"
+
+
+def tg_dates(page):
+    m = re.search(r"Gültig vom\s*(\d\d)\.(\d\d)\.(\d{4})\s*bis\s*(\d\d)\.(\d\d)\.(\d{4})", page or "")
+    return (f"{m.group(3)}-{m.group(2)}-{m.group(1)}", f"{m.group(6)}-{m.group(5)}-{m.group(4)}") if m else (None, None)
+
+
+def fetch_trinkgut(details=True):
+    import html as H
+    cookie = f"market={TG_ID}"
+    page = http(TG_URL, cookie=cookie, ua=UA_URL) or ""
+    start, end = tg_dates(page)
+    if not start:
+        log(f"  trinkgut: keine Angebotsseite ({len(page)} Zeichen)")
+        return []
+    page = re.sub(r"<svg.*?</svg>", "", page, flags=re.S)
+    out, sec = [], None
+    for m in re.finditer(r'<h3 class="h3">([^<]+)</h3>|<div class="product-box(.*?)</p>\s*</div>\s*</div>', page, re.S):
+        if m.group(1):
+            sec = H.unescape(m.group(1)).strip()
+            continue
+        b = m.group(2)
+        pr = re.search(r'product-price">\s*<span>\s*(\d+[.,]\d\d)\s*</span>', b)
+        nm = re.search(r'product-name">\s*(.*?)\s*</p>', b, re.S)
+        if not pr or not nm:
+            continue
+        name = re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", nm.group(1)))).strip()
+        ds = re.search(r'product-description">\s*(.*?)\s*</p>', b, re.S)
+        desc = re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", ds.group(1) if ds else ""))).strip()
+        href = re.search(r'href="(https://www\.trinkgut\.de/aktuelle-angebote/[^"?]+)"', b)
+        im = re.search(r'src="(https://media\.trinkgut\.de/media/products_md/[^"]+)"', b)
+        out.append({"n": name, "p": ek_num(pr.group(1)), "d": desc, "sec": sec, "url": href.group(1) if href else None,
+                    "img": im.group(1) if im else None})
+    res = []
+    for r in out:
+        desc, app, base, il = r["d"], None, None, None
+        if details and r["url"]:
+            time.sleep(PAUSE)
+            d = http(r["url"], cookie=cookie, ua=UA_URL) or ""
+            k = d.find("product-detail-buy")
+            blk = d[k:k + 6000] if k >= 0 else ""
+            a = re.search(r'product-price--app">\s*<span>\s*(\d+[.,]\d\d)\s*</span>', blk)
+            app = ek_num(a.group(1)) if a else None
+            pm = re.search(r'itemprop="price"\s+content="(\d+[.,]\d+)"', blk)
+            if pm and ek_num(pm.group(1)) and abs(ek_num(pm.group(1)) - r["p"]) > 0.001:
+                log(f"  trinkgut: Preis Liste {r['p']} / Detail {pm.group(1)} – {r['n']}")
+            dd = re.search(r'<dd itemprop="description">(.*?)</dd>', d, re.S)
+            full = re.sub(r"\s+", " ", H.unescape(re.sub(r"<[^>]+>", " ", dd.group(1) if dd else ""))).strip()
+            if len(full) > len(desc.rstrip(". ")) - 3:
+                desc = full
+            gi = re.search(r'srcset="[^"]*?(https://media\.trinkgut\.de/media/products_detail_lg/[^" ]+)', d)
+            il = gi.group(1) if gi else None
+        desc = re.sub(r"\s*\.\.\.$|\(\s*\)", "", desc).strip(" ,")
+        desc = re.sub(r"\s+o\s+", " · ", desc)  # Aufzählung bei „2 Kisten …“: „o Einzelpreis: 13.50 o Nicht mit …“
+        desc = re.sub(r"Einzelpreis:\s*(\d+)\.(\d\d)", r"Einzelpreis: \1,\2 €", desc)
+        gp = re.search(r"\(?1\s*(L|kg|l)\s*=\s*(\d+[.,]\d+)\)?", desc)
+        if gp:
+            base = f"1 {gp.group(1).lower()} = {gp.group(2)}"
+        img = r["img"].replace("/products_md/", "/products_xl/") if r["img"] else None
+        o = offer("trinkgut", r["n"], r["p"], desc=desc, base=base or desc, app=app if app and app < r["p"] else None,
+                  img=img, img_large=il or (img.replace("/products_xl/", "/products_lg/") if img else None),
+                  start=start, end=end, src="trinkgut.de (Markt Güngör, Wörth)", url=r["url"] or TG_URL,
+                  cats=[r["sec"]] if r["sec"] else None)
+        if o:
+            o["c"] = "getraenke"  # Getränkemarkt: alles Getränke (Almdudler ≠ Vorrat, Eistee ≠ Kaffee)
+            out_name = o["n"]
+            res.append(o)
+            SEEN_NAMES.setdefault(out_name, o["img"])
+            SEEN_ST.setdefault(out_name, "trinkgut")
+    log(f"  trinkgut Güngör: {len(res)} Angebote ({start} – {end})")
+    return res
+
+
 def load_scheck(kd=()):
     """Scheck-In-Prospekt, aus den Seitenbildern gelesen (fetch_scheck.py -> docs/data/scheck-ocr.json).
     kaufDA zeigt davon nur 16 Angebote; doppelte zu kaufDA fallen über pa_dedupe raus."""
@@ -2085,7 +2169,8 @@ def main():
 
     threads = [threading.Thread(target=run, args=a) for a in
                (("Lidl", fetch_lidl), ("Aldi", fetch_aldi), ("Vorschau", fetch_previews),
-                ("prospektangebote", fetch_prospektangebote), ("edeka.de", fetch_edeka_de))]
+                ("prospektangebote", fetch_prospektangebote), ("edeka.de", fetch_edeka_de),
+                ("trinkgut", fetch_trinkgut))]
     for t in threads:
         t.start()
     run("kaufDA", fetch_kaufda)
@@ -2104,7 +2189,7 @@ def main():
     ek_sc = sum(o["s"] == "scheck" for o in results.get("edeka.de") or [])
     run("Scheck-In-Prospekt", lambda: load_scheck(results.get("kaufDA") or []) if ek_sc < 50 else [])
     run("Zookauf-Prospekt", load_zookauf)
-    new = pa_dedupe([o for name in ("Lidl", "Aldi", "kaufDA", "Vorschau", "prospektangebote", "edeka.de", "Scheck-In-Prospekt", "Zookauf-Prospekt") for o in results.get(name, [])])
+    new = pa_dedupe([o for name in ("Lidl", "Aldi", "kaufDA", "Vorschau", "prospektangebote", "edeka.de", "trinkgut", "Scheck-In-Prospekt", "Zookauf-Prospekt") for o in results.get(name, [])])
     # Sortiment-Abgleich: Jeder Abruf baut die Liste neu auf – neue Artikel kommen dazu, verschwundene fliegen raus.
     # Ausnahme: Liefert ein Markt plötzlich fast nichts (Seite kurz down, Sperre, Umbau), bleiben seine noch gültigen
     # alten Angebote stehen, statt dass der ganze Markt bis zum nächsten Abruf leer ist.

@@ -161,6 +161,12 @@ def future_marks(grow=False):
                 start = str(f.nuxt_resolve(data, i).get("onSaleDate") or "")[:10]
                 if start >= today:
                     marks[f"aldi:{start}"] = start  # Aldi: je Starttag ein Merkmal
+    # trinkgut Güngör (v168): nur die Angebotsseite (1 Aufruf, Datum „Gültig vom …“), höchstens alle 30 min
+    if dt.datetime.now(dt.timezone.utc).minute % 30 < 15:
+        time.sleep(f.PAUSE)
+        start, _ = f.tg_dates(f.http(f.TG_URL, cookie=f"market={f.TG_ID}", ua=f.UA_URL) or "")
+        if start and start >= today:
+            marks[f"trinkgut:{start}"] = start
     return marks
 
 
