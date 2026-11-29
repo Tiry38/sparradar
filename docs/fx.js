@@ -102,8 +102,8 @@ void main(){
     window.__lenis = lenis;
   }
 
-  /* ---------- 3 Eigener Cursor (PC) ---------- */
-  if (FINE) {
+  /* ---------- 3 Eigener Cursor (PC) – aus (29.11., Tiry: „Maus soll ganz normal sein“) ---------- */
+  if (false) {
     const dot = document.createElement("div"), ring = document.createElement("div");
     dot.id = "fxdot"; ring.id = "fxring"; dot.setAttribute("aria-hidden", "true"); ring.setAttribute("aria-hidden", "true");
     ring.innerHTML = "<span></span>"; document.body.append(ring, dot);
@@ -124,8 +124,8 @@ void main(){
     addEventListener("pointerup", () => ring.classList.remove("down"), { passive: true });
   }
 
-  /* ---------- 4 Magnetische Knöpfe (PC) ---------- */
-  if (FINE) {
+  /* ---------- 4 Magnetische Knöpfe (PC) – aus, Maus normal (29.11.) ---------- */
+  if (false) {
     const SEL = ".btn,#zoomBtn,.scanbtn,#openFilter,#openFilter2,.totop,.kv-stamp";
     let cur = null, qx, qy;
     const release = el => { el.classList.remove("fx-m"); G.to(el, { x: 0, y: 0, duration: .9, ease: "elastic.out(1,0.32)", overwrite: true, onComplete: () => G.set(el, { clearProps: "x,y" }) }); };

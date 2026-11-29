@@ -109,7 +109,7 @@ nav.tabs button{transition:color .3s var(--ease-out),transform .2s var(--ease-sp
   transform:translate3d(calc(var(--mx,0) * -10px),calc(var(--my,0) * -8px),0);transition:transform .6s var(--ease-out)}
 .kv-stamp svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;animation:kvSpin 18s linear infinite}
 .kv-stamp text{font-family:var(--f-display);font-weight:800;font-size:10.5px;letter-spacing:.06em;fill:#1C1606}
-.kv-stamp b{display:flex;align-items:baseline;justify-content:center;padding-top:.08em;box-sizing:border-box;width:50px;height:50px;border-radius:50%;background:var(--grad-hot);color:#fff;
+.kv-stamp b{display:flex;align-items:center;justify-content:center;padding:0;box-sizing:border-box;width:50px;height:50px;border-radius:50%;background:var(--grad-hot);color:#fff;
   font-family:var(--f-price);font-weight:800;font-size:1.05rem;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums;
   box-shadow:0 12px 24px -8px rgba(194,24,91,.6),inset 0 1px 0 rgba(255,255,255,.35)}
 .kv-stamp b small{font-size:.62em;margin-left:1px}
