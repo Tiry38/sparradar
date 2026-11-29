@@ -18,6 +18,9 @@ import sys
 import threading
 import time
 import urllib.error
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import showroom  # noqa: E402  (Showroom-Bilder, siehe fetcher/showroom.py)
 import urllib.parse
 import urllib.request
 from http.client import HTTPException
@@ -1887,6 +1890,7 @@ def fix_bad_images(offers):
 def finalize(offers, save_uvp=False):
     today = dt.date.today().isoformat()
     offers = drop_previews(merge(offers))
+    showroom.restore(offers)  # Showroom-Bilder setzt showroom.apply() am Ende wieder
     n0 = len(offers)
     offers = [o for o in offers if o.get("id") not in ONLINE_IDS and str(o.get("bid")) not in ONLINE_BIDS
               and not online_only(" ".join(str(o.get(k) or "") for k in ("n", "d", "inf")))]
@@ -1921,6 +1925,10 @@ def future_counts(offers):
 
 
 def write_offers(offers):
+    try:
+        showroom.apply(offers)  # schon erzeugte Showroom-Bilder sofort nutzen
+    except Exception as e:
+        log("  ! Showroom-Bilder:", repr(e))
     counts = {}
     for o in offers:
         counts[o["s"]] = counts.get(o["s"], 0) + 1

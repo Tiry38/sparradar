@@ -198,6 +198,10 @@ def add_seen():
         f.measure_images(offers)  # misst nur neue Bilder (bekannte Größen aus OLD_OFFERS)
     except Exception as e:
         f.log("  ! Bildprüfung fehlgeschlagen:", repr(e))
+    try:
+        f.showroom.apply(offers)
+    except Exception as e:
+        f.log("  ! Showroom-Bilder:", repr(e))
     counts = {}
     for o in offers:
         counts[o["s"]] = counts.get(o["s"], 0) + 1

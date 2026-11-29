@@ -392,7 +392,9 @@ function fixImg(o){const all=[o.img,o.il,...(o.ims||[])];if(!all.some(badImg))re
 // Größe kommt vom Abruf (o.iw) oder wird beim Laden gemessen (lowres()).
 const LOWPX=320;
 // Aus dem Prospekt gelesene Angebote (Scheck-In, o.cr = Ausschnitt oben/rechts/unten/links in %): Karte zeigt nur den Ausschnitt.
-const crSt = (o,u) => o.cr&&o.cr.length===4&&/offers-cdn\.net\/|file-upload\.zookauf\.de\//.test(o.img||"")&&(!u||sharp(u)===sharp(o.img)) ? ` style="object-view-box:inset(${o.cr.map(v=>(+v||0).toFixed(1)+"%").join(" ")})"` : "";
+// v164: Showroom-Bild (o.sr) = freigestelltes Produktfoto; der Prospekt-Ausschnitt gilt dann nur noch für das Original (o.sr.u)
+const crSrc = o => o.sr&&o.sr.u||o.img||"";
+const crSt = (o,u) => o.cr&&o.cr.length===4&&/offers-cdn\.net\/|file-upload\.zookauf\.de\//.test(crSrc(o))&&(u?sharp(u)===sharp(crSrc(o)):!o.sr) ? ` style="object-view-box:inset(${o.cr.map(v=>(+v||0).toFixed(1)+"%").join(" ")})"` : "";
 const imgTag = (o,cls="") => safeUrl(o.img) ? `<img src="${esc(sharp(o.img))}" alt="${esc(o.n)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" class="${cls}${o.iw&&Math.max(...o.iw)<LOWPX?" lowres":""}" data-cat="${o.c}"${crSt(o)}>` : (ILL[o.c]||ILL.sonstiges);
 // Beschriftung für kommende Angebote: „Nächste Woche“, oder „Ab Donnerstag“, wenn etwas noch diese Woche startet
 // Kevin 01.11.: konkretes Datum statt „Nächste Woche“ (sonntags sonst mit „Ab Montag“ zu verwechseln)
@@ -1089,6 +1091,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  164:["Prospekt-Ausschnitte werden zu echten Produktfotos: SparRadar stellt den Artikel frei und zeigt ihn auf weißem Grund mit Schatten – so wie die anderen Bilder des Markts. Das Original findest du als zweites Bild.","Neuer, ruhiger Hintergrund mit feinen Radar-Ringen."],
   163:["Der Hintergrund steht jetzt still – die Farben bleiben, nichts bewegt sich mehr dahinter."],
   162:["Der Hintergrund ist jetzt ein echtes 3D-Farbspiel (WebGL), das am PC deiner Maus folgt.","Angebote und Bereiche gleiten beim Scrollen elegant ins Bild, Überschriften fahren Wort für Wort herein.","Am PC: weiches Scrollen, ein eigener Mauszeiger („Ansehen“, „Öffnen“) und Knöpfe, die sich zur Maus ziehen.","„Deine Woche“ am PC als großes Kachel-Mosaik."],
   161:["Komplett neuer Hintergrund: lebendige Farbwolken in Grün, Türkis und Sonnengelb, die sich langsam bewegen.","Merkliste, Einkaufszettel, Coupons und alle Fenster im neuen Glas-Look: Treffer als grüne Abzeichen, der Zettel startet mit einer großen grünen Summen-Karte, Spartipps in Farbe."],

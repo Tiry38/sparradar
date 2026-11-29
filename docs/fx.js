@@ -30,24 +30,32 @@ float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);vec2 u=f*f*(3.-2.*f);
  return mix(mix(h(i),h(i+vec2(1.,0.)),u.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),u.x),u.y);}
 float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*n(p);p=p*2.03+vec2(1.7,9.2);a*=.5;}return v;}
+float gw(vec2 p,vec2 c,float s){vec2 q=p-c;return exp(-dot(q,q)/(s*s));}
 void main(){
- vec2 uv=gl_FragCoord.xy/r;vec2 p=uv*vec2(r.x/r.y,1.)*1.5;float tt=t*.035;
- vec2 mm=(m-.5)*vec2(.9,-.9);
- vec2 q=vec2(fbm(p+tt+mm*.4),fbm(p+vec2(5.2,1.3)-tt));
- vec2 w=vec2(fbm(p+2.4*q+vec2(1.7,9.2)+tt*.6+mm),fbm(p+2.4*q+vec2(8.3,2.8)-tt*.4));
- float f=fbm(p+2.6*w);
- vec3 base=mix(vec3(.89,.97,.92),vec3(.016,.05,.033),d);
- vec3 c1=mix(vec3(.13,.78,.37),vec3(.10,.62,.30),d);
- vec3 c2=mix(vec3(.05,.71,.66),vec3(.04,.50,.47),d);
- vec3 c3=mix(vec3(1.,.86,.25),vec3(.62,.46,.05),d);
- vec3 c4=mix(vec3(.62,.88,.20),vec3(.20,.45,.10),d);
+ /* v164 (Tiry 29.11.: „Hintergrund moderner“): ruhiger Verlaufs-Nebel statt Marmor-Muster,
+    dazu feine Radar-Ringe oben rechts (SparRadar) und leichte Körnung. Steht still. */
+ vec2 uv=gl_FragCoord.xy/r;float ar=r.x/r.y;vec2 p=vec2(uv.x*ar,uv.y);
+ vec2 mm=(m-.5)*.04;
+ vec3 base=mix(vec3(.957,.976,.965),vec3(.018,.036,.028),d);
+ vec3 c1=mix(vec3(.30,.86,.52),vec3(.09,.55,.29),d);
+ vec3 c2=mix(vec3(.38,.86,.84),vec3(.03,.42,.42),d);
+ vec3 c3=mix(vec3(1.,.88,.52),vec3(.42,.32,.06),d);
+ vec3 c4=mix(vec3(.70,.92,.60),vec3(.06,.30,.20),d);
+ vec3 c5=mix(vec3(.62,.80,1.),vec3(.06,.18,.36),d);
  vec3 col=base;
- col=mix(col,c1,smoothstep(.30,.95,f)*mix(.78,.62,d));
- col=mix(col,c2,smoothstep(.35,.95,w.x)*mix(.58,.50,d));
- col=mix(col,c4,smoothstep(.55,.95,q.y)*mix(.35,.22,d));
- col=mix(col,c3,smoothstep(.62,.98,w.y*f*1.7)*mix(.55,.30,d));
- col=mix(col,base,mix(.18,.10,d)+.12*smoothstep(.2,.0,abs(uv.x-.5)-.25));
- col+=(h(gl_FragCoord.xy+fract(t)*91.)-.5)*mix(.045,.06,d);
+ col=mix(col,c1,gw(p,vec2(.02*ar,1.02)+mm,.62)*mix(.72,.70,d));
+ col=mix(col,c2,gw(p,vec2(.98*ar,.86)-mm,.55)*mix(.55,.62,d));
+ col=mix(col,c3,gw(p,vec2(.62*ar,.42),.38)*mix(.30,.30,d));
+ col=mix(col,c4,gw(p,vec2(.10*ar,.06),.55)*mix(.55,.60,d));
+ col=mix(col,c5,gw(p,vec2(.92*ar,.02),.45)*mix(.28,.40,d));
+ vec2 rc=vec2(.88*ar,1.04);vec2 rq=p-rc;float rho=length(rq);
+ float fade=exp(-rho*1.35);
+ float ring=1.-smoothstep(0.,.012+rho*.004,abs(fract(rho*6.5+.5)-.5)/6.5);
+ vec3 rcol=mix(vec3(.08,.50,.27),vec3(.45,.95,.65),d);
+ col=mix(col,rcol,ring*fade*mix(.10,.13,d));
+ float ang=atan(rq.y,rq.x);float sw=smoothstep(.0,1.1,mod(ang+2.55,6.2832))*(1.-step(1.1,mod(ang+2.55,6.2832)));
+ col=mix(col,rcol,sw*fade*mix(.10,.12,d));
+ col+=(h(gl_FragCoord.xy*1.3)-.5)*mix(.014,.018,d);
  gl_FragColor=vec4(col,1.);}`;
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null; };
     const v = sh(gl.VERTEX_SHADER, vs), f = sh(gl.FRAGMENT_SHADER, fs);
