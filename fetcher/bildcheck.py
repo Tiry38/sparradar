@@ -36,7 +36,7 @@ MIN_S = 0.20      # Ersatz muss mindestens so gut passen
 SUS_GAP = 0.06    # Verdacht: Bild passt so viel besser zu einem anderen Artikel …
 SUS_RANK = 12     # … und der eigene Name steht nicht unter den besten 12 des Markts
 KEEP_DAYS = 60
-VERSION = 1
+VERSION = 2
 
 
 def log(*a):
@@ -147,8 +147,11 @@ def main():
     # Fotos je Wort-Menge (Marke + Name): Angebote (keine Prospekt-Ausschnitte/Kleinstbilder) + Namens-Bilder
     pool = {}
 
+    def crop(u):  # Prospekt-Ausschnitt mit Preis-/Text-Schnipseln: nie als Ersatz
+        return "/_crops/" in u or "prospektewoche.de/images/prospekte" in u
+
     def add(ws, brand_ws, u, src):
-        if not u or not u.startswith("https://") or len(ws) < 1:
+        if not u or not u.startswith("https://") or len(ws) < 1 or crop(u):
             return
         pool.setdefault(frozenset(ws), []).append((u, frozenset(brand_ws), src))
 
@@ -163,23 +166,26 @@ def main():
         if isinstance(u, str):
             add(words(n), set(), u, "extra")
 
+    BAD = load_json("img-bad.json") or {}
+
     def cands(o):
+        # Ergebnis: (Bild, Quelle, fremd) – fremd = Allerwelts-Name aus anderem Markt (nur bei schlechtem eigenem Bild)
         own = words(f"{o.get('b') or ''} {o.get('n')}")
-        out = list(pool.get(frozenset(own), []))
-        if not o.get("b"):  # ohne Marke: Kandidat darf genau eine Marke mehr tragen
+        out = [(u, src, not o.get("b") and src not in (o.get("s"), "names", "extra"))
+               for u, _, src in pool.get(frozenset(own), [])]
+        if not o.get("b"):  # ohne Marke: Kandidat darf genau eine Marke mehr tragen (Markenfoto desselben Artikels)
             for ws, lst in pool.items():
                 if own < ws and len(ws - own) <= 3:
-                    out += [c for c in lst if c[1] and ws - own <= c[1]]
-        bad = load_json("img-bad.json") or {}
+                    out += [(u, src, False) for u, bw, src in lst if bw and ws - own <= bw]
         seen, res = set(), []
-        for u, _, src in out:
-            if u not in seen and img_id(u) not in bad and u != o.get("img"):
-                seen.add(u)
-                res.append((u, src))
         for u in o.get("ims") or []:
-            if u and u not in seen and img_id(u) not in bad and u != o.get("img"):
+            if u and not crop(u) and u not in seen and img_id(u) not in BAD and u != o.get("img"):
                 seen.add(u)
-                res.append((u, "ims"))
+                res.append((u, "ims", False))
+        for u, src, fr in out:
+            if u not in seen and img_id(u) not in BAD and u != o.get("img"):
+                seen.add(u)
+                res.append((u, src, fr))
         return res[:6]
 
     todo = [o for o in offers if o.get("img") and key(o) not in memo["k"]][:max_new]
@@ -245,7 +251,7 @@ def main():
             break
         chunk = todo[i:i + 64]
         cl = {id(o): cands(o) for o in chunk}
-        embed([o["img"] for o in chunk] + [u for o in chunk for u, _ in cl[id(o)]])
+        embed([o["img"] for o in chunk] + [u for o in chunk for u, _, _ in cl[id(o)]])
         for o in chunk:
             e = icache.get(o["img"])
             if e is None:
@@ -261,10 +267,11 @@ def main():
                 j = int(sims.argmax())
                 best_other, best_name = float(sims[j]), names[int(st[j])]
             suspect = rank >= SUS_RANK and best_other - s_own >= SUS_GAP
+            weak = crop(o["img"]) or bool(o.get("cr")) or bool(o.get("iw") and max(o["iw"]) < 300)
             best_u, best_s = "", -1.0
-            for u, src in cl[id(o)]:
+            for u, src, fr in cl[id(o)]:
                 ce = icache.get(u)
-                if ce is None:
+                if ce is None or (fr and not (suspect or weak)):
                     continue
                 s = float(ce @ T[ti])
                 if s > best_s:
