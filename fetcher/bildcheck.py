@@ -36,7 +36,7 @@ MIN_S = 0.20      # Ersatz muss mindestens so gut passen
 SUS_GAP = 0.06    # Verdacht: Bild passt so viel besser zu einem anderen Artikel …
 SUS_RANK = 12     # … und der eigene Name steht nicht unter den besten 12 des Markts
 KEEP_DAYS = 60
-VERSION = 2
+VERSION = 3
 
 
 def log(*a):
@@ -176,7 +176,7 @@ def main():
         if not o.get("b"):  # ohne Marke: Kandidat darf genau eine Marke mehr tragen (Markenfoto desselben Artikels)
             for ws, lst in pool.items():
                 if own < ws and len(ws - own) <= 3:
-                    out += [(u, src, False) for u, bw, src in lst if bw and ws - own <= bw]
+                    out += [(u, src, src != o.get("s")) for u, bw, src in lst if bw and ws - own <= bw]
         seen, res = set(), []
         for u in o.get("ims") or []:
             if u and not crop(u) and u not in seen and img_id(u) not in BAD and u != o.get("img"):
@@ -212,6 +212,14 @@ def main():
             t = model.encode_text(tok([f"Ein Produktfoto: {n}" for n in names[i:i + 256]]))
             T.append(t / t.norm(dim=-1, keepdim=True))
     T = torch.cat(T)
+    # Werbe-Detektor: Prospekt-Schnipsel mit Preis/Text vs. sauberes Produktfoto
+    with torch.no_grad():
+        A = model.encode_text(tok(["Ein Werbeprospekt-Ausschnitt mit Preisschild, Prozent-Rabatt und viel Text",
+                                   "Ein freigestelltes Produktfoto auf weißem Hintergrund ohne Text"]))
+        A = A / A.norm(dim=-1, keepdim=True)
+
+    def ad(e):  # > 0 = eher Werbeschnipsel
+        return float(e @ A[0] - e @ A[1])
     by_store = {}
     for o in offers:
         by_store.setdefault(o.get("s"), set()).add(nidx[label(o)])
@@ -267,11 +275,14 @@ def main():
                 j = int(sims.argmax())
                 best_other, best_name = float(sims[j]), names[int(st[j])]
             suspect = rank >= SUS_RANK and best_other - s_own >= SUS_GAP
+            ad_own = ad(e)
             weak = crop(o["img"]) or bool(o.get("cr")) or bool(o.get("iw") and max(o["iw"]) < 300)
             best_u, best_s = "", -1.0
             for u, src, fr in cl[id(o)]:
                 ce = icache.get(u)
                 if ce is None or (fr and not (suspect or weak)):
+                    continue
+                if ad(ce) > max(ad_own, 0.0) + 0.01:  # nie ein Werbeschnipsel statt eines saubereren Fotos
                     continue
                 s = float(ce @ T[ti])
                 if s > best_s:
