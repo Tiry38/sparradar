@@ -1,7 +1,7 @@
 """SparRadar: Prospekt-Wächter (läuft jeden Tag, Fr–So und Mo früh alle 5 min, sonst alle 15 min; Cloudflare-Taktgeber).
 
 Schaut nur auf die 5 kaufDA-Händlerseiten, 2 kaufDA-Sortimentseiten, meinprospekt (Edeka Jockgrim, dm Kandel + reihum
-2 Orte/2 Stichwortseiten), prospektewoche.de (Rewe, Edeka) und die Aldi-Angebotsseite und meldet, ob dort
+2 Orte/2 Stichwortseiten), prospektewoche.de (Rewe, Edeka, Lidl, Netto, Aldi Süd) und die Aldi-Angebotsseite und meldet, ob dort
 ein Prospekt bzw. Angebote mit Startdatum ab heute stehen (auch montags erscheinende Prospekte, die am selben Tag starten), die SparRadar noch nicht abgerufen hat.
 Nur dann startet der Workflow den kompletten Abruf (fetch_offers.py). So stehen die Angebote der nächsten
 Woche so früh wie möglich in der App, ohne die Quellen ständig komplett abzufragen.
@@ -131,7 +131,8 @@ def future_marks(grow=False):
                         SEEN.append(o)
     # Rewe-/Edeka-Vorschau: neue Woche bei prospektewoche.de (nur die Startseiten mit den Wochen-Reitern;
     # ob der Edeka-Prospekt zu Jockgrim passt, prüft erst der Abruf)
-    for shop in ("rewe", "edeka"):
+    # v164: auch Lidl/Netto/Aldi Süd – dort steht die übernächste Woche oft schon (Abruf prüft die Preise)
+    for shop in ("rewe", "edeka", "lidl", "netto", "aldi-sued"):
         h = f.http(f"{f.PW}/{shop}") or ""
         time.sleep(f.PAUSE)
         for t in re.findall(r'tab-dates">([^<]+)<', h):

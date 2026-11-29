@@ -1108,13 +1108,21 @@ def foreign_region(store, texts):
     return sum(1 for t in texts if any(b in (t or "").lower() for b in bad)) if bad else 0
 
 
-def pw_region_ok(shop, store, items):
+def pw_ours(store, span=None):
+    """Echte Angebote unseres Markts (keine Vorschau, keine App-Preise), die in der Woche `span` laufen.
+    v164: alle eigenen Quellen (kaufDA, lidl.de, aldi-sued.de …), Laufzeit statt Starttag (kaufDA startet sonntags)."""
+    lo, hi = span or (dt.date.today().isoformat(),) * 2
+    return [o for o in OLD_OFFERS if o.get("s") == store and not o.get("pv") and not o.get("ao") and not o.get("ap")
+            and o.get("src") != "prospektewoche.de" and (o.get("from") or "")[:10] <= hi
+            and (o.get("to") or "9999")[:10] >= lo]
+
+
+def pw_region_ok(shop, store, items, span=None):
     """Passt der prospektewoche-Prospekt zu unserem Markt? (05.11.: Edeka dort = Prospekt der Region Jockgrim,
     früher war es eine andere Gegend.) Vergleich der laufenden Woche mit den echten Angeboten unseres Markts
     (kaufDA, ohne Vorschau). App-Preise (`ao`/`ap`) zählen nicht: kaufDA zeigt dort den App-Preis, prospektewoche
     den Normalpreis. Übernommen wird nur bei mind. 15 gleichen Preisen und höchstens jedem 5. anders."""
-    ours = [o for o in OLD_OFFERS if o.get("s") == store and not o.get("pv") and not o.get("ao") and not o.get("ap")
-            and o.get("src") == "kaufda.de" and (o.get("from") or "")[:10] <= dt.date.today().isoformat()]
+    ours = pw_ours(store, span)
     same = diff = 0
     for _, it in items:
         t = pw_words(it.get("title"))
@@ -1143,20 +1151,26 @@ def fetch_prospektewoche(shop="rewe", store="rewe", check=False):
     h = http(f"{PW}/{shop}") or ""
     tabs = [pw_dates(t, today) for t in re.findall(r'tab-dates">([^<]+)<', h)]
     if check:  # erst die laufende Woche mit unserem Markt vergleichen
-        cur = [wk for wk, span in enumerate(tabs, 1) if span and span[0] <= today.isoformat() <= span[1]]
-        if not any(span and span[0] >= today.isoformat() for span in tabs):
+        # v164: geprüft wird die neueste Woche, für die wir schon echte Angebote haben (sonntags ist das die Woche
+        # ab morgen); übernommen werden nur Wochen danach, für die es noch nichts Echtes gibt.
+        cur = [wk for wk, span in enumerate(tabs, 1) if span and span[0] <= (today + dt.timedelta(days=2)).isoformat()
+               and len(pw_ours(store, span)) >= 30]
+        if not cur:
+            log(f"  prospektewoche {shop}: keine Woche mit eigenen Angeboten -> keine Prüfung möglich, nicht übernommen")
+            return []
+        known = tabs[cur[-1] - 1][1]
+        if not any(span and span[0] > known for span in tabs):
             log(f"  prospektewoche {shop}: keine neue Woche")
             return []
-        if not cur:
-            log(f"  prospektewoche {shop}: laufende Woche fehlt -> keine Prüfung möglich, nicht übernommen")
-            return []
         time.sleep(PAUSE)
-        if not pw_region_ok(shop, store, pw_week(shop, cur[0])[0]):
+        if not pw_region_ok(shop, store, pw_week(shop, cur[-1])[0], tabs[cur[-1] - 1]):
             return []
     out = []
     for wk, span in enumerate(tabs, 1):
         if not span or span[0] < today.isoformat():  # auch die Woche, die heute beginnt (Montag)
             continue  # nur Wochen, die noch nicht begonnen haben
+        if check and span[0] <= known:
+            continue  # diese Woche haben wir schon echt
         time.sleep(PAUSE)
         items, npages = pw_week(shop, wk)
         log(f"  prospektewoche {shop} Woche {wk} ({span[0]} – {span[1]}): {npages} Seiten")
@@ -1195,8 +1209,12 @@ def fetch_previews():
     """Rewe- und Edeka-Vorschau nacheinander (gleicher Server, prospektewoche antwortet bei zu vielen Abrufen mit 429).
     Edeka nur, wenn die laufende Woche dort zu Jockgrim passt (pw_region_ok)."""
     out = fetch_prospektewoche("rewe", "rewe")
-    time.sleep(PAUSE)
-    return out + fetch_prospektewoche("edeka", "edeka", check=True)
+    # v164 (Tiry 29.11.: „Angebote noch eher finden“): Lidl/Netto/Aldi Süd stehen dort oft eine Woche früher
+    # (29.11. geprüft: Lidl 196 gleiche/28 andere Preise, Netto 131/13 = gleiche Region). Immer mit Preis-Prüfung.
+    for shop, store in (("edeka", "edeka"), ("lidl", "lidl"), ("netto", "netto"), ("aldi-sued", "aldi")):
+        time.sleep(PAUSE)
+        out += fetch_prospektewoche(shop, store, check=True)
+    return out
 
 
 # ---------- prospektangebote.de (Folderz) ----------

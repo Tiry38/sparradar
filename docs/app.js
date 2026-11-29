@@ -1091,6 +1091,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  165:["Lidl, Netto und Aldi: Die Angebote der nächsten Woche erscheinen jetzt früher – oft schon eine Woche vorher. Sie sind als Vorschau markiert und werden ersetzt, sobald der Markt sie offiziell zeigt."],
   164:["Prospekt-Ausschnitte werden zu echten Produktfotos: SparRadar stellt den Artikel frei und zeigt ihn auf weißem Grund mit Schatten – so wie die anderen Bilder des Markts. Das Original findest du als zweites Bild.","Neuer, ruhiger Hintergrund mit feinen Radar-Ringen."],
   163:["Der Hintergrund steht jetzt still – die Farben bleiben, nichts bewegt sich mehr dahinter."],
   162:["Der Hintergrund ist jetzt ein echtes 3D-Farbspiel (WebGL), das am PC deiner Maus folgt.","Angebote und Bereiche gleiten beim Scrollen elegant ins Bild, Überschriften fahren Wort für Wort herein.","Am PC: weiches Scrollen, ein eigener Mauszeiger („Ansehen“, „Öffnen“) und Knöpfe, die sich zur Maus ziehen.","„Deine Woche“ am PC als großes Kachel-Mosaik."],
