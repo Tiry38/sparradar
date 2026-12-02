@@ -478,7 +478,7 @@ function askCheaper(o,c){
    <div class="cheapcmp"><span><em>${esc(sname(o.s))}</em><b>${eur(fin(o))}</b></span><span class="win"><em>${esc(sname(c.x.s))} ✓</em><b>${eur(fin(c.x))}</b></span></div>
    <div class="factions"><button class="btn ghost" data-cheap="${esc(o.id)}">Trotzdem ${esc(sshort(o.s))}</button><button class="btn" data-cheap="${esc(c.x.id)}">${esc(sshort(c.x.s))} nehmen</button></div></div>`;
   el.hidden=false}
-function thumb(o,big){return `<div class="thumb" style="--cc:${CC[o.c]||CC.sonstiges}">${imgTag(o)}${big?"":sb(o.s)}${cbFor(o)?`<span class="cbtag" title="Geld zurück vom Hersteller – Details antippen">💸${appName(o)?"":" Geld zurück"}</span>`:""}${appName(o)?`<span class="apptag" title="App-Angebot: ${esc(o.ao?"Preis gilt nur mit "+o.ao:"günstiger mit "+appName(o))}">📱 ${esc(appName(o))}</span>`:""}${offPct(o)?`<span class="off${dealWarn(o)?" q":""}"${dealWarn(o)?' title="Rabatt widerlegt – Details antippen"':""}>−${offPct(o)} %${dealWarn(o)?" ?":""}</span>`:perk(o)?`<span class="off pk" title="Vorteil ohne „statt“-Preis – Details antippen">${perk(o).b}</span>`:""}</div>`}
+function thumb(o,big){return `<div class="thumb" style="--cc:${CC[o.c]||CC.sonstiges}">${imgTag(o)}${big?"":sb(o.s)}${!big&&o.from&&shopDay(o.from)>SHOP?`<span class="soontag" title="Im Angebot ab ${fmtDate(o.from)}">ab ${["So","Mo","Di","Mi","Do","Fr","Sa"][new Date(shopDay(o.from)+"T12:00:00").getDay()]}.</span>`:""}${cbFor(o)?`<span class="cbtag" title="Geld zurück vom Hersteller – Details antippen">💸${appName(o)?"":" Geld zurück"}</span>`:""}${appName(o)?`<span class="apptag" title="App-Angebot: ${esc(o.ao?"Preis gilt nur mit "+o.ao:"günstiger mit "+appName(o))}">📱 ${esc(appName(o))}</span>`:""}${offPct(o)?`<span class="off${dealWarn(o)?" q":""}"${dealWarn(o)?' title="Rabatt widerlegt – Details antippen"':""}>−${offPct(o)} %${dealWarn(o)?" ?":""}</span>`:perk(o)?`<span class="off pk" title="Vorteil ohne „statt“-Preis – Details antippen">${perk(o).b}</span>`:""}</div>`}
 
 document.addEventListener("load",e=>{const i=e.target;if(i.tagName==="IMG"&&i.closest(".thumb")&&i.naturalWidth&&Math.max(i.naturalWidth,i.naturalHeight)<LOWPX)i.classList.add("lowres")},true);
 // ---------- Daten ----------
@@ -1104,6 +1104,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  169:["Angebote, die erst später starten, zeigen jetzt direkt auf dem Bild „ab Do.“ (bzw. den Starttag) – so siehst du auf den ersten Blick, ab wann es sie gibt."],
   168:["Neuer Markt: trinkgut Wörth (Getränkemarkt Güngör, Im Bruch 1). Alle Wochenangebote – Bier, Wasser, Saft, Wein, Sekt und Spirituosen – mit App-Preisen und Pfand."],
   167:["Schönere Beschreibungen: Grundpreise einheitlich („1 kg = 9,68 €“), ohne doppelte Preisangaben und Zeichensalat.","Neuer Bild-Prüfer: Eine KI kontrolliert jedes Angebotsbild. Passt ein Foto nicht zum Artikel (z. B. Eis statt Croissant), kommt automatisch ein passendes Foto desselben Artikels."],
   166:["Edeka und Scheck-In: Jetzt steht der ganze Wochenprospekt in der App – direkt von edeka.de, mit App-Preisen und Grundpreisen (Edeka rund 190 statt 120 Angebote, Scheck-In rund 370 statt 60)."],
