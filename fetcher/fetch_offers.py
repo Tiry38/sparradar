@@ -73,15 +73,15 @@ DROGERIE = (r"eyeliner|augenpads|augen-pads|augenpflege|kajal|concealer|gesichts
             r"schauma|head ?& ?shoulders|garnier|l'or[ée]al|rexona|\baxe\b|zewa|hakle|tempo\b|always|o\.b\.")
 
 CATS = [  # Reihenfolge = Priorität
-    ("katze", r"katzen|\bkatze|sheba|whiskas|felix|kitekat|gourmet gold|perfect fit|catessy|cat'?s? ?(?:food|snack)"),
+    ("katze", r"katzen|\bkatze|sheba|whiskas|felix(?! solis)|kitekat|gourmet gold|perfect fit|catessy|cat'?s? ?(?:food|snack)"),
     ("drogerie", DROGERIE),
     ("tk", r"tiefk[üu]hl|eisbecher|ice cream|magnum|langnese|cremissimo|h[äa]+gen[ -]?dazs|nuggets|vanilleeis|die ofenfrische|pizzeria|iglo\b|coppenrath|fischst|\btk\b|tk-|gefroren|fischst[äa]bchen|pommes|eiscreme|\beis\b|speiseeis|pizza|kroketten|gyoza|dumplings|bibigo|ristorante|bistro baguette"),
-    ("kaffee", r"kaffee|matcha|caf[eéè] latte|caff[eèé] latte|kamille|pfefferminztee|kr[äa]utertee|fr[üu]chtetee|(?<!eis)tee\b|kr[öo]nung|tchibo|jacobs|dallmayr|lavazza|melitta|espresso|cappuccino|crema|kapseln|kaffee-?pads|senseo|dolce gusto|nespresso|tassimo|\btee\b|teebeutel|kakao"),
-    ("getraenke", r"getr[äa]nk|(?<!-)bier\b|(?<!trauben )\bhell\b|mixery|rockstar|granini|trinkgenuss|mocktail|black tower|biermarken|biersorten|helles\b|lager\b|export\b|krombacher|bitburger|veltins|paulaner|erdinger|beck'?s\b|radeberger|k[öo]nig pilsener|\blicher\b|jever|hasseröder|flensburger|franziskaner|hofbr[äa]u|warsteiner|pils\b|pilsener|radler\b|stubbi|weizenbier|weissbier|wei[ßs]bier|warsteiner|spaten|rothaus|tannenz[äa]pfle|m[öo]nchshof|budweiser|tyskie|corona|guinness|desperados|heineken|sternburg|br[äa]u\b|brauspezial|aperitif|aperol|lillet|bacardi|tequila|\bkorn\b|doppelkorn|kornmarken|edelbrand|obstbrand|destillat|schnaps|pastis|brandy|weinbrand|berentzen|wilthener|goldkrone|piccolo|henkell|zweigelt|m[üu]ller-thurgau|cuv[ée]e|rebsorten|7 ?up|pepsi|schwip schwap|fassbrause|hohes c|capri-sun|saftmarken|softdrink|adelholzener|spreequell|shots?\b|wasser\b|mineralwasser|saft\b|s[äa]fte\b|fruchtsaft|nektar|ouzo|amaro|kr[äa]uterlik|obstbrand|volvic|gerolsteiner|\bcola\b|limo\b|limonade|schorle|\bbier\b|pils|radler|weizenbier|hefeweizen|(?<![a-zäöüß])weine?\b|rotwein\b|wei[ßs]wein\b|ros[ée]wein\b|gl[üu]hwein\b|punsch\b|riesling\b|sekt\b|prosecco\b|secco|spirituos|lik[öo]r|whisk|wodka|vodka|\bgin\b|\brum\b|energy|eistee|smoothie|sprudel"),
+    ("kaffee", r"kaffee|matcha|caf[eéè] latte|caff[eèé] latte|kamille|pfefferminztee|kr[äa]utertee|fr[üu]chtetee|(?<!eis)tee\b|(?<!salat)(?<!salat )kr[öo]nung|tchibo|jacobs|dallmayr|lavazza|melitta|espresso|cappuccino|crema|kapseln|kaffee-?pads|senseo|dolce gusto|nespresso|tassimo|\btee\b|teebeutel|kakao"),
+    ("getraenke", r"getr[äa]nk|(?<!-)bier\b|(?<!trauben )\bhell\b|mixery|rockstar|granini|trinkgenuss|mocktail|black tower|biermarken|biersorten|helles\b|lager\b|export\b|krombacher|bitburger|veltins|paulaner|erdinger|beck'?s\b|radeberger|k[öo]nig pilsener|\blicher\b|jever|hasseröder|flensburger|franziskaner|hofbr[äa]u|warsteiner|pils\b|pilsener|radler\b|stubbi|weizenbier|weissbier|wei[ßs]bier|warsteiner|spaten|rothaus|tannenz[äa]pfle|m[öo]nchshof|budweiser|tyskie|corona|guinness|desperados|heineken|sternburg|br[äa]u\b|brauspezial|aperitif|aperol|lillet|bacardi|tequila|\bkorn\b(?! ?m[üu]hle)|doppelkorn|kornmarken|edelbrand|obstbrand|destillat|schnaps|pastis|brandy|weinbrand|berentzen|wilthener|goldkrone|piccolo|henkell|zweigelt|m[üu]ller-thurgau|cuv[ée]e|rebsorten|7 ?up|pepsi|schwip schwap|fassbrause|hohes c|capri-sun|saftmarken|softdrink|adelholzener|spreequell|shots?\b|wasser\b|mineralwasser|saft\b|s[äa]fte\b|fruchtsaft|nektar|ouzo|amaro|kr[äa]uterlik|obstbrand|volvic|gerolsteiner|\bcola\b|limo\b|limonade|schorle|\bbier\b|pils|radler|weizenbier|hefeweizen|(?<![a-zäöüß])weine?\b|rotwein\b|wei[ßs]wein\b|ros[ée]wein\b|gl[üu]hwein\b|punsch\b|riesling\b|sekt\b|prosecco\b|secco|spirituos|lik[öo]r|whisk|wodka|vodka|\bgin\b|\brum\b|energy|eistee|smoothie|sprudel"),
     ("suess", r"s[üu][ßs]waren|s[üu][ßs]igkeiten|geb[äa]ck|knusperflocken|cashew|mandeln|macadamia|pistazie|pinienkern|studentenfutter|maronen|nougat|toffifee|[üu]berraschungs ?ei|marzipan|pl[äa]tzchen|kipferl|soft cake|jaffa|kinder country|kinder bueno|oreo|schoko|praline|bonbon|gummi|fruchtgummi|chips|snack|keks|cookie|riegel|waffel|lebkuchen|spekulatius|stollen|n[üu]sse\b|(?<!ge)n[üu]ss(?!ig)|erdn[üu]ss|popcorn|cracker|salzst|haribo|goldb[äa]ren|marshmallow|bahlsen|leibniz|milka\b|ritter sport|lindt|ferrero(?! milch)|merci\b"),
     ("fleisch", r"fleisch|chorizo|corned beef|serrano|jam[óo]n|landj[äa]ger|peitsche|pfefferbei[ßs]er|wagyu|patties|\bburger|-burger|griller|r[äa]ucherling|wurst|w[üu]rstchen|schinken|h[äa]hnchen|huhn|gefl[üu]gel|pute\b|puten|\brind(?!e\b|en\b)|rinder|schwein|\bhack|hackfleisch|steak|schnitzel|gulasch|salami|aufschnitt|leberk[äa]se|lachs|fisch(?!er)|forelle|thunfisch|garnele|shrimps|hering|kassler|filet|bacon|speck|saumagen|frikadell|braten\b|tafelspitz|nacken|kotelett|schweinehals|spareribs|ribs\b|\bleber\b|\bwade\b|\bente\b|entenbrust|entenkeule|entenschenkel|entenpfanne|\bgans\b|g[äa]nsebrust|g[äa]nsekeule|cordon bleu|entrec[ôo]te|kaninchen|h[üu]fte\b|roastbeef|pulled (?:beef|pork)|kabanos|\blamm(?!fell)|kalbs|hirsch|wildschwein"),
     ("kuehl", r"ehrmann|protein ?drink|proteindrink|high protein|milch|gr[üu]nl[äa]nder|cheddar|tilsiter|cr[eè]me fra[iî]che|gr[üu]tze|milkana|schmelzk|leerdammer|babybel|burlander|milram|k[äa]se|gouda|emmentaler|camembert|mozzarella|feta|joghurt|jogurt|quark|skyr|sahne|butter|margarine|\beier?\b|pudding|dessert|frischk[äa]se|kefir|molke|ziegen|\brama\b|sanella|l[äa]tta|schmand|buttermilch|appenzeller|grana padano|parmigiano|parmesan|bergader|bonifaz|bavaria blu|fol epi|patros|\bbrie\b|gorgonzola|halloumi|ricotta|mascarpone|actimel|frucht ?zwerge|mousse|\bbuko\b|k[æa]rg[åa]rden|\bfage\b|hummus"),
-    ("vorrat", r"backmischung|backzutat|mohnf[üu]llung|tortenguss|pancake|oliven[öo]l(?!-?brot)|sonnenblumen[öo]l|raps[öo]l|speise[öo]l|\bmais\b|pfirsiche|tortelloni|cerealien|haferflocken|chia|noodles|nutella|schwartau|fonds?\b|honig(?!melone)|marmelade|konfit|nudel|pasta\b|teigwaren|spaghetti|lasagne|ravioli|gnocchi|tortiglioni|basmati|\breis\b|mehl\b|type 405|zucker|dressing|senf|mayo|ketchup|gew[üu]rz|gemahlen|chilisalz|\bfix\b|br[üu]he|suppe|heisse tasse|p[üu]ree|fertiggericht|konserve|essig|m[üu]sli|cornflakes|aufstrich|streichcreme|pflanzenfett|cremefine"),
+    ("vorrat", r"salat ?kr[öo]nung|backmischung|backzutat|mohnf[üu]llung|tortenguss|pancake|oliven[öo]l(?!-?brot)|sonnenblumen[öo]l|raps[öo]l|speise[öo]l|\bmais\b|pfirsiche|tortelloni|cerealien|haferflocken|chia|noodles|nutella|schwartau|fonds?\b|honig(?!melone)|marmelade|konfit|nudel|pasta\b|teigwaren|spaghetti|lasagne|ravioli|gnocchi|tortiglioni|basmati|\breis\b|mehl\b|type 405|zucker|dressing|senf|mayo|ketchup|gew[üu]rz|gemahlen|chilisalz|\bfix\b|br[üu]he|suppe|heisse tasse|p[üu]ree|fertiggericht|konserve|essig|m[üu]sli|cornflakes|aufstrich|streichcreme|pflanzenfett|cremefine"),
     ("brot", r"brot(?!aufstrich|zeit|dose|kasten|messer|back|box)|kn[äa]cke|comtess|ciabatta|fladen|berliner|amerikaner|kruste|br[öo]tchen|toast|baguette|croissant|brezel|kuchen|backwaren|semmel|laugen|bagel|wrap"),
     ("obst", r"obst|datteln|pastinake|grapefruit|kaki\b|sharon|limette|passionsfrucht|pomelo|pampelmuse|sultanine|zitrus|petersilie|schnittlauch|basilikum|tomate|apfel|[äa]pfel|banane|kartoffel|salat|gurke|paprika|zwiebel|beere|traube|orange|mandarine|clementine|zitrone|k[üu]rbis|pilz|champignon|avocado|m[öo]hre|karotte|birne|kiwi|ananas|mango|melone|kohl|brokkoli|lauch|porree|spinat|zucchini|aubergine|radieschen|ingwer|pflaume|bohnen\b|buschbohnen|rote bete|schalotte|knoblauch|feldsalat|rucola|sellerie|fenchel"),
 ]
@@ -91,10 +91,10 @@ NF_CATS = [
     ("freizeit", r"rollenspiel|spielzeug|eisenbahn|kugelbahn|prinzessin|spielb[äa]ckerei|\bzug\b|holzlebensmittel|holz-?k[üu]che|holz k[üu]chen|spielk[üu]che|mini-k[üu]che|kinderk[üu]che|spielset|spieltier|spielk[üu]che|kindersofa|activity|lego|playmobil|puppe|pl[üu]sch|ballzauber"),
     ("tier", r"vitakraft|\bhund|katzenstreu|streu\b|vogel|nager|aquarium|tierbedarf|kratzbaum|halsband|\bleine\b"),
     ("baby", r"baby|windel|kinderwagen|schnuller|feuchtt[üu]cher"),
-    ("haushalt", r"somat\b|sp[üu]lmaschinen|geschirrtabs|wasserenth[äa]rter|calgon|reinigungstab|waschmittel|weichsp[üu]l|reiniger|sp[üu]lmittel|geschirrsp[üu]l|putz|m[üu]llbeutel|frischhaltefolie|alufolie|backpapier|schw[äa]mm|wischmop|batterie|gl[üu]hbirne|leuchtmittel|haushalt|denkmit|duftspray|raumspray|raumduft|lufterfrisch|duftstecker|febreze|sodastream|co2-?zylinder|wassersprudler"),
+    ("haushalt", r"vanish|fleckenentf|oxi action|somat\b|sp[üu]lmaschinen|geschirrtabs|wasserenth[äa]rter|calgon|reinigungstab|waschmittel|weichsp[üu]l|reiniger|sp[üu]lmittel|geschirrsp[üu]l|putz|m[üu]llbeutel|frischhaltefolie|alufolie|backpapier|schw[äa]mm|wischmop|batterie|gl[üu]hbirne|leuchtmittel|haushalt|denkmit|duftspray|raumspray|raumduft|lufterfrisch|duftstecker|febreze|sodastream|co2-?zylinder|wassersprudler"),
     ("garten", r"garten|zaun|sichtschutz|terrassen|dielen\b|lamellendach|pavillon|carport|gew[äa]chshaus|ger[äa]tehaus|au[ßs]enbau|markise|maler-|(?<!& )orchidee|(?<!led-)weihnachtsstern|poinsettia|rosenstrau|blumenstrau|\bstrau[ßs]\b|amaryllis|ritterstern|calluna|heidekraut|\bheide\b|christrose|nieswurz|kaktus|sukkulente|\brosen?\b|freischneider|laubsauger|holzspalter|schwei[ßs]ger|\baxt\b|schleifer|werkbank|wagenheber|bagger|dumper|sauna|w[äa]rmekabine|streusalz|auftausalz|pflanze(?!nfett)|blume|\berde\b|d[üu]nger|rasen|grillrost|holzkohle|gasgrill|kugelgrill|elektrogrill|grillzange|werkzeug|bohr|schrauber|s[äa]ge\b|schrauben|heimwerk|leiter\b|\bauto\b|kfz|fahrrad|e-bike"),
     ("technik", r"k[üu]hlschrank|heizung|heizl[üu]fter|radiator|kamin\b|ventilator|klimager|mikrowelle|kontaktgrill|kontakt-grill|trockensauger|elektr|\btv\b|fernseher|laptop|notebook|tablet\b|smartphone|handy|kopfh[öo]rer|lautsprecher|kabel|ladeger|\bakku|powerbank|kamera|drucker|monitor|konsole|playstation|gaming|haartrockner|f[öo]hn\b|mixer\b|k[üu]chenmaschine|kaffeemaschine|wasserkocher|toaster|fritteuse|hei[ßs]luft|staubsauger|lampe|leuchte|\bled\b"),
-    ("mode", r"\bboots\b|boxer|retroshorts|sohlen\b|kleid|hose\b|f[üu][ßs]ling|hausanzug|overall|jacke|mantel|pullover|pulli|shirt|bluse|socke|strumpf|unterw[äa]sche|\bslip|schuh|stiefel|sneaker|m[üu]tze|\bschal\b|handschuh|pyjama|schlafanzug|bekleidung|jeans|leggings|weste\b"),
+    ("mode", r"creolen|ohrring|ohrstecker|\bboots\b|boxer|retroshorts|sohlen\b|kleid|hose\b|f[üu][ßs]ling|hausanzug|overall|jacke|mantel|pullover|pulli|shirt|bluse|socke|strumpf|unterw[äa]sche|\bslip|schuh|stiefel|sneaker|m[üu]tze|\bschal\b|handschuh|pyjama|schlafanzug|bekleidung|jeans|leggings|weste\b"),
     ("wohnen", r"badewanne|whirlpool|sanit[äa]r|waschbecken|duschkabine|\btopf\b|t[öo]pfe|topf-|gusstopf|eisentopf|kochtopf|back-?zubeh[öo]r|tee-set|br[äa]ter|kasserolle|backform|springform|backblech|r[üu]hrsch[üu]ssel|sch[üu]ssel|teller\b|becher\b|\bmug\b|tablett|servier|messerblock|seiher|trinkflasche|eisw[üu]rfel|teelicht|spannbett|bettw[äa]sche|laken\b|grillplatte|backzubeh[öo]r|licht\b|m[öo]bel|k[üu]chenutensil|\bkrug\b|glas\b|regal|tisch\b|stuhl|sofa|\bbett|kissen|decke\b|matratze|teppich|handtuch|gardine|vorhang|deko|weihnachtsbaum|kerze|vase|pfanne|\btopf|geschirr|besteck|gl[äa]ser\b|aufbewahrung|adventskalender"),
     ("freizeit", r"experimentier|bausteine|zaubertafel|modell-|spielzeug|spiel\b|spiele\b|lego|puppe|pl[üu]sch|puzzle|sport|fitness|yoga|camping|zelt|koffer|rucksack|\breisen?\b|rundreise|kreuzfahrt|urlaub|\bhotel|netto-reisen|\bbuch\b|(?:mal|eintrag|tage|notiz|kinder)buch|b[üu]cher|basteln"),
 ]
@@ -156,8 +156,8 @@ CAT_HINTS = [
     ("garten", r"b[äa]ume|str[äa]ucher|zimmerpflanzen|gartenpflanzen|blumen\b|schnittblumen"),
     ("obst", r"\bkr[äa]uter\b|petersilie|gem[üu]se\b|obst\b"),
     ("tk", r"tiefk[üu]hl|speiseeis|eiscreme"),
-    ("kuehl", r"\bk[äa]se\b|milchprodukte|joghurt|\bsahne\b|milchdessert|pudding|milchdrink"),
-    ("brot", r"\bbrot\b|geb[äa]ck|kuchengeb[äa]ck|donuts"),
+    ("kuehl", r"\bk[äa]se\b|\beier\b|wachtelei|milchprodukte|joghurt|\bsahne\b|milchdessert|pudding|milchdrink"),
+    ("brot", r"brot\b|geb[äa]ck|kuchengeb[äa]ck|donuts"),
     ("fleisch", r"\bfleisch\b|wurst|gefl[üu]gel|\bfisch\b|fast food|hot dog"),
 ]
 
@@ -166,7 +166,7 @@ CAT_HINTS = [
 # Spielzeug-Geräte (Kinder-Pizzaofen, Spiel-Tischgrill) -> Freizeit.
 APPLIANCE = re.compile(r"(?:kaffee|espresso|tee|milch|wasser|cappuccino|latte)-?(?:voll)?(?:automat|maschine|kocher|m[üu]hle|aufsch[äa]umer|bereiter)|"
                        r"siebtr[äa]ger|vollautomat|kaffeemaschine|pad-?maschine|kapselmaschine|pizza-?ofen|back-?ofen|mini-?ofen|d[öo]rr-?automat|"
-                       r"tischgrill|kontakt-?grill|raclette|fondue-?set|fritteuse|airfryer|toaster|sandwichmaker|waffeleisen|handmixer|standmixer|"
+                       r"tischgrill|kontakt-?grill|raclette(?!-?spachtel|-?k[äa]se)|fondue-?set|fritteuse|airfryer|toaster|sandwichmaker|waffeleisen|handmixer|standmixer|"
                        r"st[äa]bmixer|zerkleinerer|k[üu]chenmaschine|eierkocher|reiskocher|slow-?cooker|multikocher|thermomix|monsieur cuisine|"
                        r"entsafter|smoothie-?maker|joghurtbereiter|popcorn-?maschine|vakuumierer|elektrogrill|induktionskochplatte|kochplatte")
 TOY = re.compile(r"spielzeug|kinder|lupilu|playtive|spiel|zaubertopf")
@@ -190,10 +190,11 @@ SPECIAL = [
     ("tier", re.compile(r"max'?s world|erdtmann|vogelfutter|streufutter|fettfutter|wildvogel|meisenkn[öo]del|futterstelle|futterhaus")),
     ("freizeit", re.compile(r"hot wheels|mattel|lupiblox|playtive|\blego\b|playmobil|toylino|ravensburger|hasbro|schleich|vtech|fisher-?price|lego duplo|"
                             r"bastel|laubs[äa]ge|gravier|(?<![a-zäöüß])garn\b|-garn\b|strickgarn|strickwolle|wollkn[äa]uel|h[äa]kel|polymer|ton-set|gie[ßs]pulver|crelando|n[äa]hset")),
-    ("haushalt", re.compile(r"\btesa(?:film)?\b|klebeband|geschenkband|geschenkpapier|kraftpapier|geschenkt[üu]te|weihnachtst[üu]te|beschriftungsger|etikettierger|schreibwaren")),
+    ("drogerie", re.compile(r"massageger[äa]t|massage-?gun|massagegurt|massagekissen|shiatsu")),
+    ("haushalt", re.compile(r"filtert[üu]te|kaffeefilter(?!maschine)|\btesa(?:film)?\b|klebeband|geschenkband|geschenkpapier|kraftpapier|geschenkt[üu]te|weihnachtst[üu]te|beschriftungsger|etikettierger|schreibwaren")),
     ("garten", re.compile(r"gardenline|(?<!badezusatz )(?:zuckerhut-?)?fichten?\b|zuckerhut-?fichte|chamaecyparis|scheinzypresse|zypresse|konifere|nadelgeh[öo]lz|\bthuja|nordmann|"
                           r"hortensie|alpenveilchen|\bprimel|stiefm[üu]tterchen|blumenzwiebel")),
-    ("wohnen", re.compile(r"schneebesen|backhelfer|teigschaber|teigrolle|nudelholz|ausstecher|spritzbeutel|backformen|silikon-?backform|\bcrofton\b|\bernesto\b")),
+    ("wohnen", re.compile(r"schneebesen|steakmesser|messer-?set|messerblock|backhelfer|teigschaber|teigrolle|nudelholz|ausstecher|spritzbeutel|backformen|silikon-?backform|\bcrofton\b|\bernesto\b")),
 ]
 SPECIAL_NOT = re.compile(r"\b(?:bad|badezusatz|duft|kerze|[öo]l|tee|sirup|bonbon)\b|duftkerze|nadel[öo]l")
 
@@ -212,13 +213,132 @@ def special(title, brand="", cats=None):
     return None
 
 
-def classify(title, brand="", food=True, cats=None):
+# 02.12. (Tiry: „richtig einordnen“): Regeln für Artikel, die sonst unter „Sonstiges“ landen –
+# vor allem Müller (nur Name, keine Warengruppe) und Aktionsware (Feuerwerk, Weihnachtskugeln, Konsolen-Spiele).
+# Gilt nur für Angebote mit c == "sonstiges" (finalize).
+MISC = [
+    ("haushalt", re.compile(r"swiffer|wc frisch|dr\.? ?beckmann")),
+    ("mode", re.compile(r"hosentr[äa]ger|geldb[öo]rse")),
+    ("kuehl", re.compile(r"t[êe]te de moine")),
+    ("wohnen", re.compile(r"serviette")),
+    ("tier", re.compile(r"kauzopf")),
+    ("freizeit", re.compile(r"mal- und zeichen")),
+    ("getraenke", re.compile(r"\bpowerade\b|air up pods")),
+    ("suess", re.compile(r"mints\b|heidesand|weihnachts b[äa]rchen|\bpringles\b|m&m'?s|trolli|\bmilka\b|lindt|ferrero|haribo|weihnachtsmann & co\.?kg(?!.*(?:lunchbox|dose|tasse|becher|deko|kissen|decke))")),
+    ("drogerie", re.compile(r"nagelkleber|pinsel-set|puder|\bed[pt]\b|eau de (?:parfum|toilette)|parfum|after ?shave|bodyspray|\bdeo\b|duschgel|shampoo|haar[öo]l|coloration|"
+        r"biotherm|kiehl|lanc[ôo]me|\bdove\b|neutrogena|old spice|oral-?b|dr\.? best|got2b|\bpalette\b|pantene|syoss|\btaft\b|schaebens|carefree|acqua colonia|biotherm|bioherm|body & soul|\bcv\b|doonails|duchess|dresdner essenz|gisada|hair ties|satinhaube|badestern|badesachet|"
+        r"hugo boss|\bboss (?:bottled|the scent|alive|orange|hero)|armani|calvin klein|\bprada\b|rabanne|\bjoop\b|jil sander|gaultier|\bdiesel\b|davidoff|mugler|narciso|jimmy choo|carolina herrera|"
+        r"ralph lauren|valentino (?:born|uomo|donna)|yves saint laurent|\bysl\b|\bgucci\b|versace|dior|chanel|hugo|lacoste|tabac|tetesept|magnesium|sodbrennen|"
+        r"haargl[äa]tter|hair ?dryer|haartrockner|styler|remington|philips (?:hair|thermo|wave)|badebombe|lip ?gloss|nagellack|make-?up|maske\b|"
+        r"zahnb[üu]rste|aufsteckb[üu]rste|taschentuch|softstar|refresh-spray")),
+    ("technik", re.compile(r"nintendo|switch|\bps[45]\b|playstation|xbox|gamepad|dualsense|controller|bandai|ubisoft|thq|thonordic|numskull|outright games|"
+        r"\bjbl\b|samsung|galaxy [as]\d|xiaomi|redmi|\bzte\b|airpods|lenco|\bssd\b|soundbar|headset|kopfh[öo]rer|smartwatch|verkehrswarner|ooono|"
+        r"twin charge|powera|snakebyte|system organiser|the last of us|zelda|rayman|epic mickey|assassin|destroy all humans|toy story 3 complete|"
+        r"pok[ée]mon pokopia|elden ring|gran turismo|hollow knight|astro bot|just dance|let'?s sing|luigi'?s mansion|dave the diver|minecraft dungeons|castlevania|harvest moon|silent hill|lost soul aside|\bgiants\b|microids|konami|code in a box|mario kart 8|kingdom battle|ps5|kassettenrekorder|faltbares keyboard|drahtloses mikrofon|hifi|fizz drohne|cd spieler|walkie|beheizbar")),
+    ("wohnen", re.compile(r"\bgefu\b|fissler|birkmann|kaiser bundform|r[öo]sle|gl[äa]ser(?:set)?|bohemia|weinkaraffe|flambier|lunchbox|tulpenstrau")),
+    ("freizeit", re.compile(r"carrera|\bsiku\b|bruder|maisto|burago|bburago|revell|m[äa]rklin|faller|\bh[o0]\b|brio|barbie|furby|play-?doh|kosmos|schmidt|piatnik|"
+        r"asmodee|monopoly|l[üu]k\b|eduring|simba|dickie|\bjada\b|herpa|\bbusch\b|solido|carson|craze|\bses\b|\blena\b|paw patrol|bluey|stitch|pl[üu]sch|"
+        r"schmusetuch|schlummer|kinetic sand|tonie|squish|spin master|\buno\b|spiel|puzzle|figur|puppe|kuscheltier|\d+ ?cm\b|startpackung|start-?set|"
+        r"lok\b|lokomotive|g[üu]terzug|gleis|modell|wiking|schuco|minichamps|norev|rastar|silverlit|steiff|noris|zoch|pegasus|kosmos|haba|toy place|"
+        r"tamagotchi|smoby|totum|depesche|topmodel|top model|rainbocorns|ouchies|peppa|disney|marvel|spider-?man|star wars|harry potter|one piece|"
+        r"naruto|jujutsu|wer ist es|qwirkle|qwixx|ubongo|tapple|rolit|schach|schiffe versenken|smart 10|wer wei[ßs]|party & co|sagaland|"
+        r"weihnachtsmarkt|passanten|personen|reisende|parkb[äa]nk|laterne|tunnel|trafohaus|z[äa]une|ziegelmauer|ampel|stellpult|umschalter|verteilerleiste|"
+        r"porsche|vw |volkswagen|opel|renault|unimog|setra|reisebus|lkw|traktor|schl[üu]ter|steyr|fendt|john deere|feuerwehr|polizei|tankstelle|bahnhof|"
+        r"buch|geschichten|vorlesebuch|kinderlieder|comic|was ist was|malen nach zahlen|diamond painting|glitter|tattoo|voggenreiter|voggy|klavier|"
+        r"gitarre|tamburin|bl[öo]ckfl[öo]te|blockfl|triops|planetarium|schleim|wilesco|dampfmaschine|eitech|teifoc|bauset|construction|papertoys|"
+        r"einhorn|unicorn|teddy|\bb[äa]r\b|\bhase\b|faultier|pinguin|axolotl|dino|drache|pony|\bross\b|\bkuh\b|\beule\b|\bhai\b|\bwal\b|\bschaf\b|oktopus|"
+        r"scooter|slot cars|rc |quadro|quadcopter|helicopter|tick\.\.\. tack|bop it|schnappt hubi|tip tower|zickzack|gutenacht|zauberer|"
+        r"sammelfigur|sticker|multipack|uefa|kassette|walkie|nähmaschine|scannerkasse|supermarkt aus holz|küchen set|maltafel|maltaffel|holzdomino|"
+        r"sortierw[üu]rfel|farbringpyramide|tragetasche|schulset|lunch|ninja|turtles|schlumpf|snoopy|winnie|olaf|wicked|zoomania|ratatouille|\boben\b|"
+        r"crivit|\bski|snowboard|kinesiologie|comet|fun snaps|wachsgie|traumfont|fire kids")),
+    ("freizeit", re.compile(r"hotelgutschein|weco|feuerwerk|knallerbsen|tischbombe|pyro|dartpfeil|leitwerk|jamara")),
+    ("haushalt", re.compile(r"grußkarte|grusskarte|weihnachtskarte|parkscheibe|schlüsselanhänger|batterie|feuerl[öo]scher|rauchwarn|entkalker|milbensauger|einkaufskorb|fleckenteufel|emsal|freshmatic|co2-tauschzylinder|schmutzradierer|w[äa]rmflasche|taschenw[äa]rmer|w[äa]rmeunterbett|thermometer")),
+    ("wohnen", re.compile(r"spiegel|ambiano|weihnachtskugel|christbaumst[äa]nder|lichte\b|dunstabzug|b[üu]gelflasche|gradhalsflasche|^flasche|fruchtbox|trinksystem")),
+    ("garten", re.compile(r"baufix|fassadenfarbe|\black\b|weisslack|spitzhacke|stadtg[äa]rtner|drehmoment|autozubeh[öo]r|motor[öo]l")),
+]
+def misc(n, b="", store=""):
+    s = f"{n or ''} {b or ''}".lower()
+    for k, rx in MISC:
+        if rx.search(s):
+            return k
+    # Müller-Rest ohne Treffer ist fast nur Spielzeug, Figuren, Modelle, Bücher (Stichprobe 02.12.)
+    if store == "mueller" and not re.search(r"gutschein|geschenkkarte|guthaben", s):
+        return "freizeit"
+    return None
+
+
+# 02.12. (Tiry: „richtig einordnen“): Artikel, bei denen keine Regel greift, landeten unter „Vorrat“ (473 Stück:
+# Whisky, Mortadella, Dominosteine, Badematte, GoPro, BH …). Diese Regeln greifen NUR, wenn sonst nichts passt
+# (classify(..., raw=True) liefert None), danach MISC. Essen zuerst, damit „Hugo“ (Getränk) nicht Parfum wird.
+RESCUE = [
+    ("getraenke", re.compile(r"amarula|\btawny\b|\bport\b|captain morgan|cognac|hennessy|don papa|jack daniel|johnnie walker|j[äa]ger-?meister|"
+        r"licor 43|metaxa|\bmartini\b|osborne|veterano|tamnavulin|botucal|\bron\b|vin de france|blanc de blanc|\btinto\b|reserva\b|rosa dei frati|"
+        r"champagne|pampelle|orangina|ice tea|mio mio|\bmate\b|^hugo\b(?! boss)|weinreise|speyside|single malt|bourbon(?!-vanille)")),
+    ("kaffee", re.compile(r"barissimo|eduscho|nescaf[ée]|caff[èe]\b|lieblingskaff|nesquik|hagebutte|hibiskus|ovomaltine|caotina")),
+    ("kuehl", re.compile(r"kaergarden|alt mecklenburg|alter schwede|k[æa]rg[åa]rden|almighurt|froop|zaziki|tzatziki|burrata|cremeux|chavroux|saint albray|saint agur|chaumes|cheestrings|"
+        r"old amsterdam|violife|cr[èe]me br[ûu]l[ée]e|tiramisu|cremoso|ziege\b|choco fresh|paradiso|brownie|cheesecake|haferdrink|barista-edition|barista haferdrink")),
+    ("fleisch", re.compile(r"gyros|prosciutto|mortadella|salame|bresaola|carpaccio|pastrami|\bfuet\b|sucuk|krakauer|breslauer|reh(?:keule|wild|r[üu]cken)|"
+        r"wildgericht|wachtel(?:br[üu]st|keul)|mastgans|knusperente|br[ae]tr[öo]llchen|pulled chicken|beef rib|curry ?king|\bbifi\b|leberpastete|pulpo|"
+        r"meeresfr[üu]chte|frutti di mare|seafood|\btuna\b|steinbutt|seeteufel|hummer|magerb[äa]ckchen|aperitivo|herta finesse|like meat|"
+        r"veganer? (?:ausschnitt|spezialit)|vegane spezialit|fish & dip|k[äa]ptn'?s cocktail|tyrolini|\bhamburger$|maultasche|wienerle")),
+    ("tk", re.compile(r"weihnachtseis|gelatelli|mccain|max crunch|golden longs|bl[äa]tterteig-?h[äa]ppchen|eiskonfekt")),
+    ("brot", re.compile(r"linzerschnitte|weckmann|hefezopf|krusti\b|b[üu]rli\b|brioche|grissini|taralli|backkunst|crodot|napoleon schnitte|t[öo]rtchen")),
+    ("suess", re.compile(r"dominosteine|doritos|funny-frisch|crunchies|prinzen ?rolle|\bduplo\b|kit ?kat|smarties|m&m|celebrations|choco lolly|chocoluv|baiser|macarons|mozart ?kugeln|"
+        r"feine kugeln|mini kugeln|gef[üu]llte kugeln|weihnachts-?m[äa]nn(?:er)?\b|weihnachts-?gelee|mischbeutel|m[äa]use\b|b[äa]rchen|crossies|baklava|"
+        r"kokosmakronen|l[öo]ffelbiskuit|brockensplitter|j\.? ?d\.? gross|pringles|nachos|tortillas|saltletts|erdnu(?:ss|ß)?locken|chio|\bdip!|pick up|"
+        r"snickers|bounty|milky way|star rice|nuts royal|edle tropfen|gefrierge-?trocknete|\bsweet corner\b")),
+    ("obst", re.compile(r"artischocke|litschi|mair[üu]bchen|waldfr[üu]chte|festtags-?kr[äa]uter|jackfrui?t|sommertr[üu]ffel")),
+    ("baby", re.compile(r"kinderautositz|autositz|winterfu[ßs]sack|t[üu]rschutzgitter")),
+    ("mode", re.compile(r"\bbhs?\b|minislips|\bbody\b(?! ?(?:&|love|lotion|milk|spray|butter|wash))|jogpants|loungewear|lounge-sweat|hoodie|cardigan|pantoffel|kindersocks|funktionsstr[üu]mpfe|"
+        r"retropants|winter-accessoires|stretchg[üu]rtel")),
+    ("drogerie", re.compile(r"warmluftb[üu]rste|haarstyler|trimmer|personenwaage|lesehilfe|entwirrb[üu]rste|geschenkpackung|geschenkset|pflegeset|"
+        r"k[öo]rperpflege|\btena\b|einlagen|colorationen|haarmaske|badetr[äa]ume|satin-geschenk")),
+    ("technik", re.compile(r"\bipad\b|\bapple\b|gopro|drohne|qled|plattenspieler|mesh|repeater|wlan|tp-?link|aktenvernichter|knopfzelle|steckdose|"
+        r"luftentfeuchter|wetterstation|raumklimastation|wischroboter|saugroboter|waschsauger|aschesauger|dampfb[üu]rste|dampfgl[äa]tter|slushy|"
+        r"buffetw[äa]rmer|cable guys|s'?power|starter-?paket|jahres-paket|starter paket|steuersparer|energiesparregler|ladestation")),
+    ("tier", re.compile(r"haustier|\bnapf")),
+    ("haushalt", re.compile(r"\bariel\b|persil|anz[üu]ndewolle|holzan[üu]nde|wei[ßs]er riese|\bspee\b|\bpods\b|feuerzeug|anz[üu]nder|anz[üu]nde|briketts|gefrierbeutel|packband|"
+        r"umzugskarton|klebesortiment|pritt|pattex|bodenreinigung|wc-b[üu]rste|brita|energizer|federm[äa]ppchen|notizblock|schreibblock|fenstergriff")),
+    ("garten", re.compile(r"wandfarbe|deckenfarbe|farbrolle|malervlies|schutzdecke|d[üu]bel|bit-set|steckschl[üu]ssel|cutter|klapptritt|sackkarre|"
+        r"werkstatt-|m[üu]lltonnenbox|heizstrahler|infrarotkabine|edelrosen|rosenschale|kreuzlinienlaser|scheibenenteiser|frostschutz|wd-40")),
+    ("wohnen", re.compile(r"lattenrost|topper|boxspring|kinderbett|badematte|frottier|handt[üu]ch|g[äa]stet[üu]ch|duschtuch|tischdecke|platz-?sets|"
+        r"polsterbank|hochschrank|schublade|k[üu]chenarmatur|brause|w[äa]schebeh[äa]lter|w[äa]schekorb|flechtkorb|kanne\b|muffinform|gugelhupf|"
+        r"frischhaltedose|vorratsdose|schneidebrett|holzbrett|pfefferm[üu]hle|etagere|st[öo]vchen|hot-stone|untersetzer|diffuser|messer(?!schmitt)|vorh[äa]nge|"
+        r"fu[ßs]matte|schmutzfangmatte|dampfgar|brotkasten|teekanne|nikolaus-sack|weihnachtsbote|k[üu]chenblock|raclette-?spachtel")),
+    ("freizeit", re.compile(r"taschenbuch|aktivit[äa]tsbuch|r[äa]tselbuch|sachbuch|stickeralbum|stickerbuch|soundbuch|fotobuch|kalender|sammelkarten|"
+        r"sammelstars|blind (?:box|pack)|funko|pop-?figur|\bpop figur|tonies|murmelbahn|kreativ-?set|diy-|miniaturwelt|malset|stickset|mandala|"
+        r"klemmbaustein|spielfigur|h[üu]pfkuscheltier|turnmatte|kugelhantel|fit jumper|dart|spektiv|keyboard|bahn-erlebnis|gardasee|fjorde|t[üu]rkei|"
+        r"tischtheater|holz k[üu]che|spielesammlung|fu[ßs]ball|lebensmittel-set|rutscher|schminkkopf|t[üu]rreck|skihelm|snowboard")),
+]
+
+
+CATS_KEYS = {"getraenke", "kaffee", "kuehl", "fleisch", "tk", "brot", "suess", "obst"}
+RESCUE_NF = re.compile(r"tonie|\bbuch\b|figur|pl[üu]sch|lunchbox|& co\.?\s?kg|deko|kuscheltier")
+
+
+def rescue(n, b=""):
+    s = f"{n or ''} {b or ''}".lower().strip()
+    nf = RESCUE_NF.search(s)  # Hörfigur „Benjamin als Weihnachtsmann“, Marke „Weihnachtsmann & Co.KG“ = kein Essen
+    for k, rx in RESCUE:
+        if nf and k in CATS_KEYS:
+            continue
+        if rx.search(s):
+            return k
+    return None
+
+
+def classify(title, brand="", food=True, cats=None, raw=False):
     """Kevins Vorgabe: Die Beschreibung (Werbetext, „passt zu Fisch“) beeinflusst die Kategorie NICHT.
     Es zählen nur Artikelname, Marke und die zwei genauesten Warengruppen des Händlers (z. B. „Mischbrot“).
     Reihenfolge: Alkohol -> Name + Marke -> Händler-Warengruppe. food=False: Non-Food-Regeln zuerst."""
     name = GENERIC.sub(" ", f"{title or ''} {brand or ''}".lower())
     ct = " / ".join(c for c in (cats or [])[-2:] if isinstance(c, str)).lower()
     ident = name + " / " + ct
+    # 02.12.: Händler-Warengruppe „Wurst & Aufschnitt“, „Eier“, „Mehrkornbrot“ oder Speiseöl im Namen = Lebensmittel,
+    # auch wenn die Quelle „kein Lebensmittel“ meldet (Aldi-Leberwurst im Becher landete bei Wohnen, Sonnenblumenöl bei Garten)
+    if not food and (re.search(r"wurst|aufschnitt|\beier\b|wachtelei|brot\b|k[äa]se|fleisch|gefl[üu]gel|joghurt|molkerei", ct)
+                     or re.search(r"(?:sonnenblumen|raps|oliven|speise|keim)[öo]l\b", name)):
+        food = True
     # Katzen-Motiv auf Socken/Shirt ist Kleidung, kein Katzenbedarf (01.11.: dm-Socken landeten bei Katze)
     if re.search(r"katze", ident) and not re.search(r"streu|spielzeug|kratz|toilette|motiv", ident) and not re.search(NF_CATS[6][1], name):
         return "katze"
@@ -262,7 +382,9 @@ def classify(title, brand="", food=True, cats=None):
         for key, rx in rules:
             if ca and key != "tier" and re.search(rx, ca):
                 return key
-    return "vorrat" if food else "sonstiges"
+    if raw:
+        return None
+    return rescue(title, brand) or misc(title, brand) or ("vorrat" if food else "sonstiges")
 
 
 def unit_price(text):
@@ -2229,6 +2351,11 @@ def finalize(offers, save_uvp=False):
         dev = special(o.get("n"), o.get("b"), o.get("cat")) or appliance(o.get("n"), o.get("cat"))
         if dev and o.get("c") != dev:
             o["c"] = dev
+        # 02.12.: gespeicherte Angebote, bei denen keine Regel gegriffen hat (Notlösung Vorrat/Sonstiges), neu einordnen
+        if o.get("c") in ("sonstiges", "vorrat") and classify(o.get("n"), o.get("b"), True, o.get("cat"), raw=True) is None:
+            mc = rescue(o.get("n"), o.get("b")) or misc(o.get("n"), o.get("b"), o.get("s"))
+            if mc:
+                o["c"] = mc
         if not o.get("gp"):
             up = pack_unit_price(o.get("p"), f"{o.get('n')} {o.get('d') or ''}")
             if up:
