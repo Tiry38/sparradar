@@ -135,10 +135,16 @@ def future_marks(grow=False):
     for shop in ("rewe", "edeka", "lidl", "netto", "aldi-sued"):
         h = f.http(f"{f.PW}/{shop}") or ""
         time.sleep(f.PAUSE)
-        for t in re.findall(r'tab-dates">([^<]+)<', h):
-            span = f.pw_dates(t, dt.date.today())
+        spans = [f.pw_dates(t, dt.date.today()) for t in re.findall(r'tab-dates">([^<]+)<', h)]
+        for span in spans:
             if span and span[0] >= today:
                 marks[f"{shop}-pw:{span[0]}"] = span[0]
+        # 02.12.: neu eingelesener Prospekt (anderer Bild-Stand) -> Abruf, sonst zeigen die Vorschau-Bilder andere Artikel
+        for wk in sorted(set(int(w) for w in re.findall(r"/week(\d+)/\d+\.webp\?v=", h))):
+            ver = f.pw_ver(h, wk)
+            span = spans[wk - 1] if 0 < wk <= len(spans) else None
+            if ver and span and span[1] >= today:
+                marks[f"{shop}-pwv:{wk}:{ver}"] = span[1]
     h = f.http("https://www.aldi-sued.de/de/angebote.html") or ""
     days = [(day, path) for day, path in f.aldi_days(h) if day >= today]
     for day, _ in days:  # Aldi-Tagesseiten der nächsten Woche (z. B. /angebote/2026-11-02)

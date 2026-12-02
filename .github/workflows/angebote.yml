@@ -52,6 +52,7 @@ jobs:
         run: |
           git config user.name "SparRadar Bot"
           git config user.email "actions@users.noreply.github.com"
+          pip install -q pypdf || true  # Lidl-Starttage aus dem Prospekt-PDF
           SR_SCHECK_DONE="$RUNNER_TEMP/scheck.done" python fetcher/fetch_offers.py
           echo "--- Scheck-In-Prospekt ---"; cat "$RUNNER_TEMP/scheck.log" || true
 

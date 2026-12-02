@@ -1069,9 +1069,21 @@ def pw_dates(txt, today):
     return a.isoformat(), b.isoformat()
 
 
+PW_VER = {}  # (shop, Woche) -> Bild-Stand „?v=“ der Prospektseiten
+
+
+def pw_ver(html, wk):
+    """Stand der Prospekt-Seitenbilder einer Woche (kleinste „?v=“-Zahl). prospektewoche liest Prospekte manchmal
+    neu ein (02.12.: Edeka week2 um 10:04 Uhr) – dann zeigen dieselben Ausschnitt-Dateien andere Artikel
+    (Tassimo-Kapseln bekamen das Panini-Bild). Der Wächter merkt sich den Stand und startet bei Änderung den Abruf."""
+    vs = [int(v) for v in re.findall(rf"/week{wk}/\d+\.webp\?v=(\d+)", html or "")]
+    return min(vs) if vs else None
+
+
 def pw_week(shop, wk):
     """Alle Artikel einer prospektewoche-Woche: [(Seite, Artikel-JSON)]"""
     hw = http(f"{PW}/{shop}?week={wk}") or ""
+    PW_VER[(shop, wk)] = pw_ver(hw, wk)
     pages = sorted(set(re.findall(rf'data-json-url="(/images/prospekte/{re.escape(shop)}/week{wk}/(\d+)\.json)"', hw)), key=lambda x: int(x[1]))
     out = []
     for path, pg in pages:
@@ -1193,8 +1205,9 @@ def fetch_prospektewoche(shop="rewe", store="rewe", check=False):
             up = str(it.get("unit_price") or "")
             base = up if "=" in up else desc
             img = it.get("image")
+            ver = PW_VER.get((shop, wk))  # Stand im Bild-Link: neu eingelesener Prospekt = neuer Link (kein alter Zwischenspeicher)
             o = offer(store, title, price, desc=desc, old=old, base=base,
-                      img=f"{PW}/images/prospekte/{shop}/week{wk}/{img}" if img else None,
+                      img=f"{PW}/images/prospekte/{shop}/week{wk}/{img}" + (f"?v={ver}" if ver else "") if img else None,
                       start=span[0], end=span[1], src="prospektewoche.de", page=pg)
             if o:
                 o["pv"] = 1
@@ -1817,7 +1830,11 @@ def update_history(offers, today):
                 t = tags.get((k, round(r[1], 2)))
                 if t and len(t) == 1:
                     r.extend(next(iter(t)))
+    for k in hist:  # Bonus-Karten ohne Preis (Rewe) standen mit 0,00 € drin
+        hist[k] = [r for r in hist[k] if (r[1] or 0) > 0]
     for o in offers:
+        if not o.get("p") or o.get("bo"):  # kein Ladenpreis (Rewe-Bonus-Guthaben) -> nicht in den Preisverlauf
+            continue
         k = f"{o['s']}|{norm(o['n'])[:40]}"
         rows = hist.setdefault(k, [])
         bk, q = hist_tag(o)
@@ -2071,6 +2088,132 @@ def fix_bad_images(offers):
         log(f"Falsche Bilder korrigiert: {n}")
 
 
+# ---------- Lidl: Starttag je Prospektseite (v170, 02.12., Tiry: „LIDL HAT ANGEBOTE AB DONNERSTAG“) ----------
+# kaufDA nennt bei Lidl für alle Artikel den Prospektstart (Sonntag/Montag), auch für die Seiten „Ab Do. 3.12.“.
+# Lidls eigener Blätter-Prospekt (endpoints.leaflets.schwarz, verlinkt von lidl.de/c/online-prospekte) hat je Prospekt
+# ein PDF; dessen Text trägt auf jeder Seite den Starttag („Ab Mo. 30.11.“, „Ab Do. 3.12.“, „Ab Fr. 4.12.“).
+# kaufDA-Seitennummer `pg` = PDF-Seite (02.12. geprüft). Jedes PDF wird nur einmal gelesen -> docs/data/lidl-days.json
+# {Prospekt-ID: {from, to, pages: {Seite: Datum | [[Datum, Seitentext ab dem Hinweis], …]}}}.
+LIDL_FLYERS = "https://www.lidl.de/c/online-prospekte/s10005610"
+LIDL_API = "https://endpoints.leaflets.schwarz/v4/flyer?flyer_identifier={}&region_id=0&region_code=0"
+LIDL_DAY_RX = re.compile(r"\b[Aa]b (?:Mo|Di|Mi|Do|Fr|Sa)\. ?(\d{1,2})\.(\d{1,2})\.")
+
+
+def lidl_pdf_days(pdf, start):
+    """{Seite: Datum oder [[Datum, Text], …]} aus dem PDF-Text."""
+    import io
+    import logging
+    try:
+        import pypdf
+    except ImportError:
+        log("  Lidl-Starttage: pypdf fehlt – übersprungen")
+        return None
+    logging.getLogger("pypdf").setLevel(logging.ERROR)
+    y0 = int(start[:4])
+    pages = {}
+    for i, pg in enumerate(pypdf.PdfReader(io.BytesIO(pdf)).pages, 1):
+        try:
+            t = pg.extract_text() or ""
+        except Exception:
+            continue
+        hits = []
+        for m in LIDL_DAY_RX.finditer(t):
+            d, mo = int(m.group(1)), int(m.group(2))
+            try:
+                day = dt.date(y0 + (1 if mo < int(start[5:7]) - 6 else 0), mo, d).isoformat()
+            except ValueError:
+                continue
+            hits.append((m.start(), day))
+        days = sorted({d for _, d in hits})
+        if len(days) == 1 and days[0] <= start:
+            pages[str(i)] = days[0]
+        elif days:  # spätere oder gemischte Seite: Text mit merken (Vorschau-Artikel ohne passende Seitennummer)
+            segs = []
+            for k, (pos, day) in enumerate(hits):
+                end = hits[k + 1][0] if k + 1 < len(hits) else len(t)
+                segs.append([day, re.sub(r"\s+", " ", t[0 if k == 0 else pos:end].lower())[:4000]])
+            pages[str(i)] = segs
+    return pages
+
+
+def fetch_lidl_days():
+    """Neue Lidl-Aktionsprospekte (laufende + kommende Wochen) einmal lesen und in lidl-days.json merken."""
+    today = dt.date.today().isoformat()
+    memo = {k: v for k, v in load("lidl-days.json", {}).items() if (v.get("to") or "9999") >= today}
+    h = http(LIDL_FLYERS, ua=UA_URL) or ""
+    slugs = list(dict.fromkeys(re.findall(r"/l/prospekte/(aktionsprospekt-\d\d-\d\d-\d{4}-\d\d-\d\d-\d{4}-[0-9a-f]+)", h)))
+    seen = set()
+    while slugs:
+        slug = slugs.pop(0)
+        if slug in seen:
+            continue
+        seen.add(slug)
+        time.sleep(PAUSE)
+        try:
+            fl = json.loads(http(LIDL_API.format(slug), ua=UA_URL) or "{}").get("flyer") or {}
+        except ValueError:
+            continue
+        for r in fl.get("relatedFlyers") or []:  # die nächsten Wochen stehen oft nur hier
+            if str(r.get("slug") or "").startswith("aktionsprospekt-"):
+                slugs.append(r["slug"])
+        fid, pdf_url = fl.get("id"), fl.get("pdfUrl")
+        start, end = str(fl.get("offerStartDate") or fl.get("startDate") or "")[:10], str(fl.get("offerEndDate") or fl.get("endDate") or "")[:10]
+        if not fid or not pdf_url or not start or fid in memo or (end and end < today):
+            continue
+        try:
+            req = urllib.request.Request(pdf_url, headers={"User-Agent": UA_URL})
+            with urllib.request.urlopen(req, timeout=180) as r:
+                pdf = r.read()
+            pages = lidl_pdf_days(pdf, start)
+        except Exception as e:
+            log("  ! Lidl-Prospekt-PDF:", slug, repr(e))
+            continue
+        if pages is None:
+            break
+        later = sum(1 for v in pages.values() if (v if isinstance(v, str) else v[-1][0]) > start)
+        log(f"  Lidl-Prospekt {start} – {end}: {len(pages)} Seiten mit Starttag, {later} davon später als {start}")
+        memo[fid] = {"from": start, "to": end, "pages": pages}
+    save("lidl-days.json", memo)
+    return memo
+
+
+def lidl_day_fix(offers, memo=None):
+    """Lidl-Angebote mit Prospektstart, deren Prospektseite später beginnt („Ab Do. 3.12.“), bekommen diesen Starttag."""
+    memo = memo if memo is not None else load("lidl-days.json", {})
+    n = 0
+    for o in offers:
+        if o.get("s") != "lidl" or not o.get("from"):
+            continue
+        f0 = o["from"][:10]
+        words = re.findall(r"[a-zäöüß]{4,}", f"{o.get('b') or ''} {o.get('n') or ''}".lower())
+        for fl in memo.values():
+            st = fl.get("from") or ""
+            try:
+                near = 0 <= (dt.date.fromisoformat(st) - dt.date.fromisoformat(f0)).days <= 1
+            except ValueError:
+                near = False
+            if not near or (o.get("to") or "")[:10] not in ("", fl.get("to")):
+                continue
+            pages = fl.get("pages") or {}
+            if o.get("pg") and not o.get("pv"):  # kaufDA: Seitennummer = PDF-Seite
+                v = pages.get(str(o["pg"]))
+                if isinstance(v, list):  # gemischte Seite: Abschnitt, in dem der Artikelname steht, sonst frühester Tag
+                    best = max(v, key=lambda sg: sum(w in sg[1] for w in words)) if words else None
+                    v = best[0] if best and sum(w in best[1] for w in words) >= max(1, len(words) * 0.6) else min(sg[0] for sg in v)
+            else:  # Vorschau (andere Seitenzählung): nur wenn Name UND Preis in einem späteren Abschnitt stehen
+                pr = f"{float(o.get('p') or 0):.2f}"
+                hit = [sg[0] for v0 in pages.values() if isinstance(v0, list) for sg in v0
+                       if sg[0] > st and pr in sg[1] and words and sum(w in sg[1] for w in words) >= max(2, len(words) * 0.8)]
+                v = hit[0] if len(set(hit)) == 1 else None
+            if v and v > st and v > f0:
+                o["from"] = v
+                n += 1
+            break
+    if n:
+        log(f"  Lidl: {n} Angebote beginnen erst später in der Woche (Starttag aus dem Prospekt)")
+    return n
+
+
 def finalize(offers, save_uvp=False):
     today = dt.date.today().isoformat()
     offers = drop_previews(merge(offers))
@@ -2081,6 +2224,7 @@ def finalize(offers, save_uvp=False):
     if len(offers) < n0:
         log(f"  Online-Angebote entfernt: {n0 - len(offers)}")
     fix_bad_images(offers)
+    lidl_day_fix(offers)
     for o in offers:  # auch schon gespeicherte Angebote nach den Geräte-Regeln einordnen
         dev = special(o.get("n"), o.get("b"), o.get("cat")) or appliance(o.get("n"), o.get("cat"))
         if dev and o.get("c") != dev:
@@ -2163,14 +2307,14 @@ def main():
             log(f"  ! {name} fehlgeschlagen: {e!r}")
             results[name] = []
             return
-        if name != "kaufDA":
+        if name not in ("kaufDA", "Lidl-Starttage"):
             collect(results[name])
             early_save(name)
 
     threads = [threading.Thread(target=run, args=a) for a in
                (("Lidl", fetch_lidl), ("Aldi", fetch_aldi), ("Vorschau", fetch_previews),
                 ("prospektangebote", fetch_prospektangebote), ("edeka.de", fetch_edeka_de),
-                ("trinkgut", fetch_trinkgut))]
+                ("trinkgut", fetch_trinkgut), ("Lidl-Starttage", fetch_lidl_days))]
     for t in threads:
         t.start()
     run("kaufDA", fetch_kaufda)

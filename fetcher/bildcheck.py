@@ -68,7 +68,10 @@ def orig_img(o):
 
 def key(o):
     u = orig_img(o) or ""
-    raw = f"{o.get('s')}|{norm(o.get('b'))}|{norm(o.get('n'))}|{img_id(u) or u}"
+    # prospektewoche-Ausschnitte heißen immer item_N – mit Stand „?v=“ als Schlüssel, sonst gilt ein altes Urteil
+    # nach einem neu eingelesenen Prospekt für ein ganz anderes Bild (02.12.)
+    iid = u if "_crops/" in u else (img_id(u) or u)
+    raw = f"{o.get('s')}|{norm(o.get('b'))}|{norm(o.get('n'))}|{iid}"
     return hashlib.sha1(raw.encode()).hexdigest()[:14]
 
 

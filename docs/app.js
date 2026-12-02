@@ -498,6 +498,9 @@ const TKC=new WeakMap(),tokKey = o => {const c=TKC.get(o);if(c&&c.b===o.b&&c.n==
   const k=[...new Set(((o.b||"")+" "+o.n).toLowerCase().match(/[a-zäöüß0-9]+/g)||[])].map(norm).filter(Boolean).sort().join(" ");TKC.set(o,{b:o.b,n:o.n,k});return k};
 // Verzeichnis je Angebots-Liste (Audit 06.11.): statt bei jedem Aufruf alle ~4000 Angebote zu durchsuchen (Start brauchte dafür ~250 ms)
 const SEI=new WeakMap(),seIdx=pool=>{let m=SEI.get(pool);if(!m){m=new Map();for(const x of pool){if(!(x.p>0))continue;const k=tokKey(x),a=m.get(k);if(a)a.push(x);else m.set(k,[x])}SEI.set(pool,m)}return m};
+// Rewe-Bonus-Karten haben keinen Ladenpreis (nur Guthaben) -> bekannten Preis desselben Artikels im selben Markt zeigen, nie raten (v170, Tiry 02.12.)
+function bonusP(o){const k=tokKey(o),x=ALLO.find(y=>y!==o&&y.s===o.s&&y.p>0&&!y.bo&&tokKey(y)===k&&(y.to||"9")>=(o.from||TODAY)&&(y.from||"")<=(o.to||"9"));return x?x.p:0}
+function bonusTag(o,xl){const bp=o.p>0?o.p:bonusP(o);return `<div class="bonustag${xl?" xl":""}"><b>${eur(o.bo)}</b><small>Bonus-Guthaben</small><span class="bop">${bp?`Preis ${eur(bp)}`:"Preis im Markt"}</span></div>`}
 function sameElsewhere(o,pool){const k=tokKey(o),uf=x=>x.gp&&x.gp.v>0&&x.p>0?{v:x.gp.v/x.p,u:x.gp.u}:null,mine=uf(o),a=packQty(o.d);
   return (seIdx(pool).get(k)||[]).filter(x=>x!==o&&x.id!==o.id&&x.s!==o.s&&x.p>0).map(x=>{const u=uf(x);
     if(mine&&u&&u.u===mine.u)return {x,f:u.v/mine.v};  // Preis von x × f = Preis für die Menge von o
@@ -802,7 +805,7 @@ function card(o,bestIds){
    <span class="store">${esc(sname(o.s))}${o.b?" · "+esc(o.b):""}${o.pv?' <em class="pvtag" title="Vorschau – der Prospekt deines Markts ist noch nicht online">Vorschau</em>':""}${isNew(o)?' <em class="newtag" title="Neu seit deinem letzten Besuch">Neu</em>':""}</span>
    <div class="name">${esc(o.n)}<small>${esc(dNice(o))}</small></div>
    ${o.ao?`<span class="aonly">${IC.bag}Preis nur mit ${esc(o.ao)}</span>`:""}
-   <div class="pricerow">${o.bo?`<div class="bonustag"><b>${eur(o.bo)}</b><small>Bonus-Guthaben</small></div>`:`<div class="tag" aria-label="${eur(o.p)}">${tagHTML(o.p)}</div>`}
+   <div class="pricerow">${o.bo?bonusTag(o):`<div class="tag" aria-label="${eur(o.p)}">${tagHTML(o.p)}</div>`}
      <div class="was">${o.o?`<s>${wasLbl(o)} ${eur(o.o)}</s>`:perk(o)&&perk(o).w?`<s>${perk(o).s}</s>`:perk(o)?`<span class="perk">▼ ${perk(o).s}</span>`:cmpPrice(o)?`<span class="cmpp${cmpPrice(o).hi?" hi":""}" title="${esc(cmpPrice(o).l)}">${esc(cmpPrice(o).s)}</span>`:""}<span class="gp">${unitTxt(o)}</span>${bestIds.has(o.id)?'<br><span class="best">Bester Grundpreis</span>':""}</div></div>
    ${S.flt.pro&&protInfo(o)?`<div class="alarm pro" title="Richtwert: ca. ${String(protInfo(o).g).replace(".",",")} g Eiweiß ${protInfo(o).egg?"je Ei":"je 100 g"}">💪 100 g Eiweiß ≈ ${eur(protInfo(o).v)}</div>`:ch?`<div class="alarm cheap" title="${esc(cheapTxt(ch,o))}">⚠️ Bei ${esc(sshort(ch.x.s))} ${eur(ch.d)} billiger</div>`:ls?`<div class="alarm" title="${esc(ls.l)}">📉 ${esc(ls.s)}</div>`:`<div class="hist ${vd.t}" title="${esc(vd.l)}">${spark(o)}${vd.s}</div>`}
    ${combo}
@@ -1068,7 +1071,7 @@ function renderDetail(){
     ${o.d?`<p class="dsub">${esc(dNice(o))}</p>`:""}
     ${o.ocr?`<p class="dsub">📖 Aus dem Prospekt gelesen – Name und Preis bitte kurz im Prospektbild prüfen (zweites Bild = ganze Seite).</p>`:""}
     ${o.ao?`<span class="aonly">${IC.bag}Preis nur mit ${esc(o.ao)}</span>`:""}
-    <div class="dprice">${o.bo?`<div class="bonustag"><b>${eur(o.bo)}</b><small>Bonus-Guthaben</small></div>`:`<div class="tag xl">${tagHTML(fin(o))}</div>`}
+    <div class="dprice">${o.bo?bonusTag(o,1):`<div class="tag xl">${tagHTML(fin(o))}</div>`}
      <div>${ref(o)>fin(o)&&!o.bo?`<s>${wasLbl(o)} ${eur(ref(o))}</s><br><b style="color:var(--save)">Du sparst ${eur(ref(o)-fin(o))}</b>`:perk(o)&&perk(o).w?`<s>${perk(o).s}</s>`:cmpPrice(o)?`<div class="cmpp${cmpPrice(o).hi?" hi":""}">${esc(cmpPrice(o).l)}</div>`:""}${unitTxt(o)?`<div class="gp">${esc(unitTxt(o))}</div>`:""}${pf(o)?`<div class="gp">zzgl. ${eur(pf(o))} Pfand</div>`:""}</div></div>
     ${st.length>1?`<div class="stack">${st.map((x,i)=>i===0?`<div><span>${esc(x.l)}</span><span>${eur(x.v)}</span></div>`:`<div class="neg"><span>− ${esc(x.l)}</span><span>${eur(x.v)}</span></div>`).join("")}<div class="res"><span>Du zahlst effektiv</span><span>${eur(fin(o))}</span></div></div>`:""}
     ${cheaper(o)?`<div class="alarm big cheap">⚠️ <span><b>Achtung:</b> ${esc(cheapTxt(cheaper(o),o))} <button class="btn ghost sm" data-detail="${esc(cheaper(o).x.id)}">Ansehen</button></span></div>`:""}
@@ -1104,6 +1107,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  170:["Lidl: Angebote ab Donnerstag/Freitag tragen jetzt das richtige „ab Do.“ – direkt aus dem Lidl-Prospekt gelesen.","Rewe-Bonus-Angebote zeigen jetzt den Preis (oder „Preis im Markt“).","Am PC liegt der „statt“-Preis nicht mehr über dem Bild.","Falsche Bilder (z. B. Mortadella) entfernt."],
   169:["Angebote, die erst später starten, zeigen jetzt direkt auf dem Bild „ab Do.“ (bzw. den Starttag) – so siehst du auf den ersten Blick, ab wann es sie gibt."],
   168:["Neuer Markt: trinkgut Wörth (Getränkemarkt Güngör, Im Bruch 1). Alle Wochenangebote – Bier, Wasser, Saft, Wein, Sekt und Spirituosen – mit App-Preisen und Pfand."],
   167:["Schönere Beschreibungen: Grundpreise einheitlich („1 kg = 9,68 €“), ohne doppelte Preisangaben und Zeichensalat.","Neuer Bild-Prüfer: Eine KI kontrolliert jedes Angebotsbild. Passt ein Foto nicht zum Artikel (z. B. Eis statt Croissant), kommt automatisch ein passendes Foto desselben Artikels."],
