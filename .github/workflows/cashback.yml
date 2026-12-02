@@ -6,9 +6,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# eigener PC (02.12.2026): PC aus = höchstens ein wartender Auftrag, ein neuer ersetzt ihn
+concurrency:
+  group: cashback
+  cancel-in-progress: false
 jobs:
   holen:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, velocenter]   # eigener PC (Velocenter-Runner, 02.12.2026)
     steps:
       - uses: actions/checkout@v5
       - name: Schon gelaufen? (GitHubs Zeitplan kommt oft Stunden zu spät, der Cloudflare-Taktgeber war dann schneller)
