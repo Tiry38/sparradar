@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal EnableExtensions
 title SparRadar - Abruf vom PC einrichten
 set "DIR=%LOCALAPPDATA%\SparRadar"
-set "RAW=https://raw.githubusercontent.com/Tiry38/sparradar/main/docs/pc"
+set "RAW=https://tiry38.github.io/sparradar/pc"
 echo.
 echo   SparRadar - Abruf vom eigenen PC einrichten
 echo   ===========================================

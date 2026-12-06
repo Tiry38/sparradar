@@ -15,7 +15,7 @@ import traceback
 import urllib.request
 
 BASE = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "SparRadar")
-SRC = "https://raw.githubusercontent.com/Tiry38/sparradar/main/docs/pc/abruf.py"
+SRC = "https://tiry38.github.io/sparradar/pc/abruf.py"
 EVERY_H = 3
 NOW = "--jetzt" in sys.argv
 os.makedirs(BASE, exist_ok=True)

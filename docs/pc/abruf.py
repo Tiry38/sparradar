@@ -192,7 +192,7 @@ def main(base, log=print):
     # Neuer Scheck-In-Prospekt, den GitHub noch nicht gelesen hat -> Angebots-Abruf gleich starten (einmal je Prospekt)
     known = set()
     try:
-        known = set(json.loads(get(f"https://raw.githubusercontent.com/{REPO}/main/docs/data/scheck-ocr.json") or "{}").get("flyers", {}))
+        known = set(json.loads(get(f"https://tiry38.github.io/sparradar/data/scheck-ocr.json") or "{}").get("flyers", {}))
     except Exception:
         pass
     done_f = os.path.join(base, "gestartet.json")

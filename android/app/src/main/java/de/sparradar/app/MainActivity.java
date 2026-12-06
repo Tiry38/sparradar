@@ -36,7 +36,7 @@ public class MainActivity extends Activity {
     private static final long RELOAD_AFTER_MS = 30 * 60 * 1000; // nach 30 Minuten im Hintergrund neu laden
 
     // Updates der App selbst: der Build legt version.json und die APK in den Release "apps"
-    private static final String REL = "https://github.com/Tiry38/sparradar/releases/download/apps/";
+    private static final String REL = "https://tiry38.github.io/sparradar/apps/";
     private static final long CHECK_EVERY_MS = 10 * 60 * 1000; // beim Öffnen prüfen, höchstens alle 10 Minuten
 
     private WebView web;

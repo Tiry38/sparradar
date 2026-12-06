@@ -7,7 +7,7 @@
 use tauri::{WebviewUrl, WebviewWindowBuilder};
 
 const APP_URL: &str = "https://tiry38.github.io/sparradar/";
-const REL: &str = "https://github.com/Tiry38/sparradar/releases/download/apps/";
+const REL: &str = "https://tiry38.github.io/sparradar/apps/";
 const CHECK_EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 60 * 60);
 
 // Links mit target="_blank" im selben Fenster öffnen, damit on_navigation sie abfangen kann

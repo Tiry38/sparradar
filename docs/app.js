@@ -773,7 +773,7 @@ function showSugg(id,q,kind){const el=document.getElementById(id);if(!el)return;
 const hideSugg=()=>["qSugg","kwSugg","exSugg"].forEach(id=>{const el=document.getElementById(id);if(el)el.innerHTML=""});
 
 // ---------- Teilen ----------
-const APP_URL="https://tiry38.github.io/sparradar/",APK_URL="https://github.com/Tiry38/sparradar/releases/download/apps/SparRadar-App.apk";
+const APP_URL="https://tiry38.github.io/sparradar/",APK_URL="https://tiry38.github.io/sparradar/apps/SparRadar-App.apk";
 // wa.me öffnet WhatsApp (Handy-App bzw. WhatsApp Web am PC), dort nur noch den Kontakt antippen
 const waLink = t => "https://wa.me/?text="+encodeURIComponent(t);
 function listText(){const items=S.list.map(byId).filter(Boolean),g={};items.forEach(o=>(g[o.s]=g[o.s]||[]).push(o));
@@ -1107,6 +1107,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  171:["Die Download-Links für die Android- und Windows-App liegen jetzt direkt bei SparRadar – sie funktionieren wie bisher."],
   170:["Lidl: Angebote ab Donnerstag/Freitag tragen jetzt das richtige „ab Do.“ – direkt aus dem Lidl-Prospekt gelesen.","Rewe-Bonus-Angebote zeigen jetzt den Preis (oder „Preis im Markt“).","Am PC liegt der „statt“-Preis nicht mehr über dem Bild.","Falsche Bilder (z. B. Mortadella) entfernt."],
   169:["Angebote, die erst später starten, zeigen jetzt direkt auf dem Bild „ab Do.“ (bzw. den Starttag) – so siehst du auf den ersten Blick, ab wann es sie gibt."],
   168:["Neuer Markt: trinkgut Wörth (Getränkemarkt Güngör, Im Bruch 1). Alle Wochenangebote – Bier, Wasser, Saft, Wein, Sekt und Spirituosen – mit App-Preisen und Pfand."],
@@ -2234,7 +2235,7 @@ const inviteUrl = () => { const n=(store.get("inviteName","")||"").trim(); retur
 const inviteText = () => { const n=(store.get("inviteName","")||"").trim();
   return `🎁 Persönliche Einladung${n?" von "+n:""}\n\nIch habe dich für SparRadar ausgewählt – meine Spar-App mit allen Angeboten von Lidl, Aldi, Rewe, Netto, Edeka und dm rund um Wörth.\n\n👉 So einfach geht's:\n1. Link antippen\n2. „SparRadar installieren“ drücken\n3. Mit „Installieren“ bestätigen – fertig!\n\nKeine Warnung, nichts zu deaktivieren.\n${inviteUrl()}`; };
 // PC-Version per E-Mail: Mail-Programm öffnet sich mit fertigem Text, nur noch Empfänger eintragen
-const EXE_URL="https://github.com/Tiry38/sparradar/releases/download/apps/SparRadar-Setup.exe";
+const EXE_URL="https://tiry38.github.io/sparradar/apps/SparRadar-Setup.exe";
 const pcMailText=()=>{const n=(store.get("inviteName","")||"").trim();
   return `Hallo,\n\nhier ist SparRadar für deinen PC – alle Angebote von Lidl, Aldi, Rewe, Netto, Edeka und dm rund um Wörth, mit Einkaufszettel und Geld-zurück-Aktionen.\n\nSo geht's am PC:\n1. Diesen Link in Google Chrome oder Microsoft Edge öffnen:\n${inviteUrl()}\n2. Auf „SparRadar installieren“ klicken und bestätigen – fertig.\nSparRadar liegt dann im Startmenü und aktualisiert sich von selbst.\n\nOder als Windows-Programm herunterladen:\n${EXE_URL}\n(Windows zeigt dabei eventuell eine Warnung, weil das Programm neu ist: „Weitere Informationen“ → „Trotzdem ausführen“.)\n\nViele Grüße${n?"\n"+n:""}`};
 // Apple: kein App Store (bräuchte Apple-Entwicklerkonto + Mac; reine Web-Hüllen lehnt Apple ab) -> Web-App über Safari „Zum Home-Bildschirm“
@@ -2267,7 +2268,7 @@ function renderSettings(){
    ${ANDROID?`<section class="panel"><h3>📱 Nach dem Einkauf</h3><p>Hakst du am Handy den letzten Artikel ab, gilt der Einkauf als erledigt. Danach öffnet SparRadar die App des Markts (Lidl Plus, REWE, EDEKA, ALDI SÜD, Netto, Mein dm), damit du an der Kasse gleich deine Kundenkarte zeigen kannst.</p><button class="chip${store.get("openMktApp",true)?" on":""}" data-mktauto="1" aria-pressed="${store.get("openMktApp",true)}">${store.get("openMktApp",true)?"✓ Markt-App automatisch öffnen":"Markt-App automatisch öffnen"}</button></section>`:""}
    <section class="panel"><h3>👋 Erste Schritte</h3><p>Kurz erklärt, was SparRadar alles kann.</p><button class="btn ghost sm" data-showwelcome="1">Willkommens-Infos ansehen</button></section>
    <section class="panel"><h3>SparRadar als App</h3><p><b>Am einfachsten:</b> SparRadar in Chrome öffnen → Menü ⋮ → „App installieren“ bzw. „Zum Startbildschirm hinzufügen“. Ohne Warnungen, aktualisiert sich selbst.</p><p><b>iPhone & iPad:</b> SparRadar in Safari öffnen → Teilen (Quadrat mit Pfeil) → „Zum Home-Bildschirm“. <b>Mac:</b> in Safari „Ablage“ → „Zum Dock hinzufügen“.</p><p>Alternativ als Datei: Android-App (APK, Android fragt dabei nach Erlaubnis) oder Windows-Setup. Beide aktualisieren sich danach ebenfalls selbst.</p>
-    <div class="links"><a class="btn ghost sm" href="${APK_URL}">Android-App (APK)</a><a class="btn ghost sm" href="https://github.com/Tiry38/sparradar/releases/download/apps/SparRadar-Setup.exe">Windows-Setup</a></div></section>
+    <div class="links"><a class="btn ghost sm" href="${APK_URL}">Android-App (APK)</a><a class="btn ghost sm" href="https://tiry38.github.io/sparradar/apps/SparRadar-Setup.exe">Windows-Setup</a></div></section>
    <section class="panel"><h3>Über SparRadar</h3><p>Angebote werden jeden Morgen ab ca. 4 Uhr neu abgerufen (im Sommer ab 5 Uhr)${g?`, zuletzt am ${g.toLocaleDateString("de-DE",{weekday:"long",day:"2-digit",month:"2-digit"})} um ${g.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr`:""}. ${OFFERS.length} Angebote, ${NAMES.length} bekannte Artikel für Vorschläge.</p>
     <div class="links"><button class="btn ghost sm" id="reloadApp">App neu laden</button>${window.SparRadarApp?'<button class="btn ghost sm" id="appUpdNow">Nach App-Update suchen</button>':""}</div></section>
    <div class="verline">${versionText()} · <span id="verState">wird geprüft …</span></div>
