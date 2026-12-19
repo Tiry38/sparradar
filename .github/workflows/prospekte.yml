@@ -4,9 +4,9 @@ name: Prospekt-Wächter
 # auftauchende Angebote aller Märkte gleich mit (02.11.: „jeden Tag“). Takt kommt vom Cloudflare-Worker: Fr–So und
 # Mo früh alle 5 min, sonst jeden Tag alle 15 min (ca. 9 Seitenaufrufe je Durchgang). Taucht ein neuer Prospekt mit
 # Startdatum ab heute auf, wird sofort der komplette Abruf „Angebote abrufen“ gestartet.
+# 19.12.2026 (Kevin): nur noch stündlich, Takt :40 vom Cloudflare-Worker. Die GitHub-Reserve um :40 entfällt,
+# sonst liefe der Wächter zweimal pro Stunde.
 on:
-  schedule:
-    - cron: "40 4-21 * * *"           # Reserve, falls der Taktgeber ausfällt: jeden Tag ca. 5:40–22:40 Uhr stündlich
   workflow_dispatch: {}
 
 permissions:

@@ -97,11 +97,9 @@ const worker = {
       if (h === 2 && wd === 0) due.push("artikelstamm.yml");                        // sonntags nachts
       if ([6, 12, 18].includes(h)) due.push("bilder.yml");                         // Bilder-Wächter 3× am Tag
     }
-    const often = ([5, 6, 0].includes(wd) && h >= 5 && h <= 22) || (wd === 1 && h >= 3 && h <= 9); // alle 5 min
-    // Kevins Wunsch (02.11.): jeden Tag tagsüber nach neuen Angeboten aller Märkte schauen und sie gleich einsammeln
-    // -> sonst alle 15 min (Takt :10, :25, :40, :55), 4–21 UTC (Winter 5–22 Uhr). Je Durchgang ca. 9 Seitenaufrufe.
-    const quarter = (m + 50) % 15 < 5 && h >= 4 && h <= 21;
-    const pros = often || quarter;
+    // Kevins Wunsch (19.12.): Prospekt-Wächter nur noch einmal pro Stunde (Takt :40), 4–21 UTC (Winter 5–22 Uhr),
+    // damit der Heim-PC am Wochenende nicht dauernd arbeitet. Vorher Fr–So alle 5 min, sonst alle 15 min.
+    const pros = m >= 40 && m < 45 && h >= 4 && h <= 21;
     if (pros && !due.includes("angebote.yml")) due.push("prospekte.yml");         // Prospekt-Wächter
     ctx.waitUntil(Promise.all(due.map(f => fetch(`https://api.github.com/repos/Tiry38/sparradar/actions/workflows/${f}/dispatches`, {
       method: "POST",
