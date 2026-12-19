@@ -95,11 +95,15 @@ const worker = {
       if (h === 4) due.push("cashback.yml");
       if (h === 17 && [5, 6, 0].includes(wd)) due.push("angebote.yml");             // Fr, Sa, So abends
       if (h === 2 && wd === 0) due.push("artikelstamm.yml");                        // sonntags nachts
-      if ([6, 12, 18].includes(h)) due.push("bilder.yml");                         // Bilder-Wächter 3× am Tag
+      // Kevins Wunsch (20.12.): nicht dauernd pumpen -> Bilder nur nach den großen Abrufen: täglich 5:10 UTC,
+      // Fr/Sa/So zusätzlich 18:10 UTC (nach dem Abend-Abruf um 17:10). Vorher 6× am Tag mit GitHub-Reserve.
+      if (h === 5 || (h === 18 && [5, 6, 0].includes(wd))) due.push("bilder.yml");
     }
     // Kevins Wunsch (19.12.): Prospekt-Wächter nur noch einmal pro Stunde (Takt :40), 4–21 UTC (Winter 5–22 Uhr),
     // damit der Heim-PC am Wochenende nicht dauernd arbeitet. Vorher Fr–So alle 5 min, sonst alle 15 min.
-    const pros = m >= 40 && m < 45 && h >= 4 && h <= 21;
+    // 20.12.: Neue Wochen-Prospekte kommen Fr–Mo (Aldi/Lidl/Rewe/Penny/Netto ab Sa/So, Kaufland Mo/Di) -> dann stündlich;
+    // Di–Do kommt wenig Neues -> alle 3 Stunden (4, 7, 10, 13, 16, 19 UTC). Immer nur 4–21 UTC (Winter 5–22 Uhr).
+    const pros = m >= 40 && m < 45 && h >= 4 && h <= 21 && ([5, 6, 0, 1].includes(wd) || h % 3 === 1);
     if (pros && !due.includes("angebote.yml")) due.push("prospekte.yml");         // Prospekt-Wächter
     ctx.waitUntil(Promise.all(due.map(f => fetch(`https://api.github.com/repos/Tiry38/sparradar/actions/workflows/${f}/dispatches`, {
       method: "POST",

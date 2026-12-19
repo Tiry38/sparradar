@@ -1,9 +1,9 @@
 name: Bilder-Wächter
 # Mehrmals am Tag: Jeder Artikel (Angebote, Namen, Artikelstamm) soll ein Bild haben.
 # Fehlende Bilder: eigene Daten, Open-Food-Facts-Datenexport, Aldi-/Lidl-Produktseiten (Sitemaps), gelöschte Aldi-Seiten im Internet-Archiv -> docs/data/img-extra.json
+# Takt kommt vom Cloudflare-Taktgeber (täglich 6:10 Uhr, Fr–So auch 19:10 Uhr). GitHub-Zeitplan entfernt (20.12.2026):
+# er kam stundenlang verspätet und lief dann doppelt; ein abgebrochener Lauf wird vom Nachholer am Heim-PC neu gestartet.
 on:
-  schedule:
-    - cron: "23 7,13,19 * * *"
   workflow_dispatch:
     inputs:
       max:

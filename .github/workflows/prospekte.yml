@@ -4,7 +4,7 @@ name: Prospekt-Wächter
 # auftauchende Angebote aller Märkte gleich mit (02.11.: „jeden Tag“). Takt kommt vom Cloudflare-Worker: Fr–So und
 # Mo früh alle 5 min, sonst jeden Tag alle 15 min (ca. 9 Seitenaufrufe je Durchgang). Taucht ein neuer Prospekt mit
 # Startdatum ab heute auf, wird sofort der komplette Abruf „Angebote abrufen“ gestartet.
-# 19.12.2026 (Kevin): nur noch stündlich, Takt :40 vom Cloudflare-Worker. Die GitHub-Reserve um :40 entfällt,
+# 19./20.12.2026 (Kevin): Fr–Mo stündlich, Di–Do alle 3 Stunden, Takt :40 vom Cloudflare-Worker. Die GitHub-Reserve um :40 entfällt,
 # sonst liefe der Wächter zweimal pro Stunde.
 on:
   workflow_dispatch: {}
@@ -60,4 +60,10 @@ jobs:
         # die bei seinem Start sichtbar waren; was danach kam, findet der nächste Durchgang.
         run: |
           N=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow angebote.yml --limit 5 --json status -q '[.[]|select(.status!="completed")]|length')
-          if [ "${N:-0}" -gt 0 ]; then echo "Abruf läuft schon – nicht doppelt starten"; else gh workflow run angebote.yml --ref main; fi
+          # 20.12.2026: höchstens ein kompletter Abruf alle 3 Stunden (vorher bis zu 8 am Samstag) – was in der
+          # Zwischenzeit kommt, bleibt "neu" und wird beim nächsten Durchgang nach Ablauf der 3 Stunden geholt.
+          SEIT=$(date -u -d '-3 hours' +%Y-%m-%dT%H:%M:%SZ)
+          K=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow angebote.yml --limit 10 --json createdAt,conclusion -q "[.[]|select(.conclusion==\"success\" and .createdAt>\"$SEIT\")]|length")
+          if [ "${N:-0}" -gt 0 ]; then echo "Abruf läuft schon – nicht doppelt starten"
+          elif [ "${K:-0}" -gt 0 ]; then echo "Letzter kompletter Abruf jünger als 3 Stunden – später"
+          else gh workflow run angebote.yml --ref main; fi
