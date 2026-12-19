@@ -54,5 +54,26 @@
         ]
       }
     ]
+  },
+  "extraKnownMarketplaces": {
+    "tiry-plugins": {
+      "source": {
+        "source": "github",
+        "repo": "Tiry38/claude-plugins"
+      }
+    },
+    "tiry": {
+      "source": {
+        "source": "github",
+        "repo": "Tiry38/Tiry"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "auftrags-verstaerker@tiry-plugins": true,
+    "tiry-zentrale@tiry-plugins": true,
+    "design-inspirationen@tiry-plugins": true,
+    "vorfuehr-video@tiry-plugins": true,
+    "wow-werkstatt@tiry": true
   }
 }
