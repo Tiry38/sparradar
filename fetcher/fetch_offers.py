@@ -1817,6 +1817,65 @@ def merge(offers):
     return app_twins(list(by.values()))
 
 
+EK_GENERIC = {"edeka", "herzstuecke", "genussmomente", "bio", "versch", "sorten", "oder", "auch", "mit", "und", "der", "die", "das",
+              "aus", "von", "frische", "frischer", "frisches"}
+
+
+def ek_twins(offers):
+    """Derselbe Edeka-/Scheck-In-Artikel von kaufDA und edeka.de mit leicht anderem Zeitraum (22.12.: Saft albi 2,49 / 1,29 €
+    bei gleichem App-Preis) -> eine Karte: Bild, Marke, Prospekt von kaufDA; Preis und Zeitraum von edeka.de (Marktseite),
+    denn kaufDA nennt als Preis ohne App oft die UVP. Merkmal „ekp“ = schon zusammengelegt, „al“ = IDs der entfernten Karten."""
+    words = lambda t: {norm(w) for w in re.findall(r"[a-zäöüß0-9]{3,}", (t or "").lower())}
+    pay = lambda o: o.get("ap") or o.get("p") or 0
+    drop = set()
+
+    def same(k, r):
+        if k["s"] != r["s"] or not pay(k) or abs(pay(k) - pay(r)) > 0.005:
+            return False
+        if (k.get("from") or "") > (r.get("to") or "9") or (r.get("from") or "") > (k.get("to") or "9"):
+            return False
+        n, a, b = words(k["n"]), words(f"{k['n']} {k.get('b') or ''}"), words(f"{r['n']} {r.get('b') or ''}")
+        if ("bio" in a) != ("bio" in b):
+            return False
+        n, a, b = n - EK_GENERIC, a - EK_GENERIC, b - EK_GENERIC
+        return bool(n & b) and len(a & b) > 0.6 * min(len(a), len(b))
+
+    kd = [o for o in offers if o.get("src") == "kaufda.de" and o["s"] in EDEKA_MKT]
+    done = set()
+    for r in [o for o in offers if o.get("ek")] + [o for o in kd if o.get("ekp")]:
+        if id(r) in drop:
+            continue
+        names = {norm(r["n"]): r} if r.get("ekp") else {}
+        for k in kd:
+            if k is r or id(k) in drop or id(k) in done or (k.get("ekp") and r["id"] not in (k.get("al") or [])) or not same(k, r):
+                continue
+            base = names.setdefault(norm(k["n"]), k)
+            if base is not k:
+                drop.add(id(k))
+                base["al"] = list(dict.fromkeys((base.get("al") or []) + (k.get("al") or []) + [k["id"]]))[-6:]
+                continue
+            if r.get("ekp"):
+                continue
+            done.add(id(k))
+            if r.get("ap"):
+                if abs(k["p"] - r["p"]) > 0.005:
+                    k["gp"] = r.get("gp")
+                k["p"], k["ap"] = r["p"], r["ap"]
+            if r.get("o"):
+                k["o"], k["ou"] = r["o"], r.get("ou", 0)
+            elif k.get("o") and k["o"] <= k["p"]:
+                k["o"] = None
+            k["from"], k["to"], k["ekp"] = r.get("from"), r.get("to"), 1
+            k["al"] = list(dict.fromkeys((k.get("al") or []) + [r["id"]]))[-6:]
+            drop.add(id(r))
+        for o in names.values():
+            if o.get("al") and o["id"] in o["al"]:
+                o["al"].remove(o["id"])
+    if drop:
+        log(f"  Edeka: {len(drop)} doppelte Karten (kaufDA + edeka.de) zusammengelegt")
+    return [o for o in offers if id(o) not in drop]
+
+
 def app_twins(offers):
     """kaufDA liefert manche App-Angebote doppelt: einmal Normalpreis mit App-Preis (ap), einmal der App-Preis
     als normaler Preis (statt = Normalpreis). Die zweite Karte ist falsch (Preis gilt nur mit App) -> raus,
@@ -2353,9 +2412,12 @@ def lidl_day_fix(offers, memo=None):
     return n
 
 
+UNDATED_DAYS = 8  # Angebote ohne Enddatum: so lange nach dem letzten Fund noch zeigen (gleicher Wert in app.js, load())
+
+
 def finalize(offers, save_uvp=False):
     today = dt.date.today().isoformat()
-    offers = drop_previews(merge(offers))
+    offers = ek_twins(drop_previews(merge(offers)))
     showroom.restore(offers)  # Showroom-Bilder setzt showroom.apply() am Ende wieder
     n0 = len(offers)
     offers = [o for o in offers if o.get("id") not in ONLINE_IDS and str(o.get("bid")) not in ONLINE_BIDS
@@ -2380,10 +2442,17 @@ def finalize(offers, save_uvp=False):
         fix_app_gp(o)
     mem = learn_uvp(offers, load("uvp.json", {}), today)
     n = borrow_uvp(offers, mem)
+    for o in offers:  # „statt 99 €“ bei 7,99 € (Staubbeutel, 22.12.) = Preis eines anderen Artikels im Prospekt
+        if o.get("o") and o.get("p") and o["o"] > 6 * o["p"]:
+            o["o"] = None
+            o.pop("ou", None)
     if save_uvp:
         save("uvp.json", mem)
         log("UVP übernommen:", n, "| UVP-Gedächtnis:", len(mem))
     offers = [o for o in offers if not o.get("to") or o["to"] >= today]  # abgelaufene raus
+    # ohne Enddatum (Aldi, lidl.de): raus, wenn der Markt sie seit über 8 Tagen nicht mehr gezeigt hat
+    limit = (dt.date.today() - dt.timedelta(days=UNDATED_DAYS)).isoformat()
+    offers = [o for o in offers if o.get("to") or (o.get("sn") or today) >= limit]
     offers.sort(key=lambda o: (o["s"], o["c"], o["n"]))
     return offers
 
@@ -2482,6 +2551,9 @@ def main():
     # Sortiment-Abgleich: Jeder Abruf baut die Liste neu auf – neue Artikel kommen dazu, verschwundene fliegen raus.
     # Ausnahme: Liefert ein Markt plötzlich fast nichts (Seite kurz down, Sperre, Umbau), bleiben seine noch gültigen
     # alten Angebote stehen, statt dass der ganze Markt bis zum nächsten Abruf leer ist.
+    for o in new:
+        if not o.get("to"):
+            o["sn"] = today  # heute beim Markt gesehen
     valid = [o for o in OLD_OFFERS if not o.get("to") or o["to"] >= today]
     for st in {o["s"] for o in valid}:
         n_old = sum(o["s"] == st for o in valid)

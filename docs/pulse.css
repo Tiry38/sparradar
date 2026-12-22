@@ -407,3 +407,6 @@ html::before{animation:none}
 .grid>.card .pricerow{align-items:flex-start}
 .grid>.card .pricerow>.was{margin-top:34px;padding-bottom:0;line-height:1.25}
 @media (max-width:559px){html:not(.zoomed) .grid>.card .pricerow>.was{margin-top:28px}}
+
+/* v173: Angebote älter als 2 Tage */
+#stand .stale{display:block;width:fit-content;margin:6px 0 4px;padding:6px 10px;border-radius:10px;background:#ffd54a;color:#2a1d00;font-weight:700}

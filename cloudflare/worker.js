@@ -59,16 +59,22 @@ const worker = {
     const id = m[1];
 
     if (req.method === "GET") {
-      const r = await db.prepare("SELECT data FROM sync WHERE id = ?").bind(id).first();
+      const r = await db.prepare("SELECT data, at FROM sync WHERE id = ?").bind(id).first();
       if (!r) return json(req, { error: "Code unbekannt" }, 404);
-      return new Response(r.data, { headers: { ...cors(req), "Content-Type": "application/json" } });
+      return json(req, { ...JSON.parse(r.data), rev: r.at }); // rev = Stand-Nummer, beim Speichern mitschicken
     }
     if (req.method === "PUT") {
       const body = await req.text();
       if (new TextEncoder().encode(body).length > MAX) return json(req, { error: "zu groß" }, 413); // Bytes, nicht Zeichen (Umlaute = 2 Bytes)
       try { JSON.parse(body); } catch { return json(req, { error: "kein JSON" }, 400); }
-      const r = await db.prepare("UPDATE sync SET data = ?, at = ? WHERE id = ?").bind(body, now, id).run();
-      if (!r.meta.changes) return json(req, { error: "Code unbekannt" }, 404);
+      // ?rev=…: nur speichern, wenn seit dem Lesen niemand anders gespeichert hat (sonst 409, die App liest neu und führt zusammen).
+      // Ohne rev (ältere App-Versionen) wie bisher. Die Stand-Nummer steigt immer, auch bei zwei Schreibern in einer Millisekunde.
+      const rev = Number(url.searchParams.get("rev")) || null;
+      const r = await db.prepare("UPDATE sync SET data = ?1, at = MAX(?2, at + 1) WHERE id = ?3 AND (?4 IS NULL OR at = ?4)").bind(body, now, id, rev).run();
+      if (!r.meta.changes) {
+        const da = await db.prepare("SELECT at FROM sync WHERE id = ?").bind(id).first();
+        return da ? json(req, { error: "veraltet", rev: da.at }, 409) : json(req, { error: "Code unbekannt" }, 404);
+      }
       return json(req, { ok: true, at: now });
     }
     return json(req, { error: "method" }, 405);

@@ -87,6 +87,9 @@ jobs:
           ID=$(curl -fsS -X POST -H "$O" "$URL/new" | jq -r .id); echo "::add-mask::$ID"
           curl -fsS -X PUT -H "$O" -H "Content-Type: application/json" "$URL/s/$ID" -d '{"probe":42}' >/dev/null
           [ "$(curl -fsS -H "$O" "$URL/s/$ID" | jq -r .probe)" = "42" ] && echo "Probelauf ok" || { echo "::error::Probelauf fehlgeschlagen"; exit 1; }
+          R=$(curl -fsS -H "$O" "$URL/s/$ID" | jq -r .rev)
+          curl -fsS -X PUT -H "$O" -H "Content-Type: application/json" "$URL/s/$ID?rev=$R" -d '{"probe":43}' >/dev/null
+          [ "$(curl -s -o /dev/null -w '%{http_code}' -X PUT -H "$O" -H "Content-Type: application/json" "$URL/s/$ID?rev=$R" -d '{"probe":44}')" = "409" ] && echo "veralteter Stand abgelehnt: ok" || { echo "::error::Versionsprüfung fehlt"; exit 1; }
           [ "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://fremd.example' "$URL/s/$ID")" = "403" ] && echo "fremde Seiten gesperrt: ok"
       - name: Adresse in die App schreiben
         if: steps.chk.outputs.ok == 'true'

@@ -103,7 +103,7 @@ try{localStorage.removeItem("sr_manual")}catch(e){}
 S.coupons=S.coupons.filter(c=>c.s==="all"||STORES[c.s]);
 // Merkliste: Hinzufügen mit Zeitstempel, Entfernen mit Löschmarke – so führt der Abgleich Geräte zusammen, ohne dass etwas verloren geht
 const wAdd=w=>{const k=norm(w.k);delete S.wdel[k];S.watch.push({...w,at:Date.now()})},wDel=i=>{const w=S.watch[i];if(!w)return;S.wdel[norm(w.k)]=Date.now();S.watch.splice(i,1)};
-const save = () => {memoReset();store.set("watch2",S.watch);store.set("wdel",S.wdel);store.set("list",S.list);store.set("useApp",S.useApp);store.set("coupons",S.coupons);store.set("extra",S.extra);store.set("checked",S.checked);store.set("act",S.act);store.set("saved",S.saved);store.set("trips",S.trips);store.set("qty",S.qty);store.set("budget",S.budget);store.set("zMkt",S.zMkt);Sync.changed()};
+const save = () => {memoReset();zMemo();store.set("watch2",S.watch);store.set("wdel",S.wdel);store.set("list",S.list);store.set("useApp",S.useApp);store.set("coupons",S.coupons);store.set("extra",S.extra);store.set("checked",S.checked);store.set("act",S.act);store.set("saved",S.saved);store.set("trips",S.trips);store.set("qty",S.qty);store.set("budget",S.budget);store.set("zMkt",S.zMkt);Sync.changed()};
 
 // ---------- Geräte verbinden (Handy <-> PC) ----------
 // Merkliste, Einkaufszettel und Coupons liegen zusätzlich in einem geheimen Gist im
@@ -124,7 +124,7 @@ const Sync = {
   share(){const d=store.get("syncParts",null);return d||(this.cfg()?.gist?{list:true,watch:true,coupons:true}:{list:true,watch:false,coupons:false})},
   on(){const sh=this.share();return Object.keys(this.PARTS).filter(p=>sh[p])},
   get(p){return Object.fromEntries(this.PARTS[p].keys.map(k=>[k,S[k]]))},
-  set(p,d){this.PARTS[p].keys.forEach(k=>{S[k]=d[k]??(k==="qty"||k==="wdel"?{}:[]);store.set(this.SKEY[k]||k,S[k])})},
+  set(p,d){this.PARTS[p].keys.forEach(k=>{S[k]=d[k]??(k==="qty"||k==="wdel"?{}:[]);store.set(this.SKEY[k]||k,S[k])});if(p==="list")zMemo()},
   pick(d,p){return Object.fromEntries(this.PARTS[p].keys.filter(k=>d&&d[k]!=null).map(k=>[k,d[k]]))},
   snap(p){return JSON.stringify(this.get(p))},
   // alte Datei {updatedAt,data} (vor Version 67) in Bereiche umrechnen; ist „data“ neuer, gewinnt es
@@ -135,9 +135,10 @@ const Sync = {
   async srv(){if(this._srv!==undefined)return this._srv;try{const r=await fetch("sync.json",{cache:"no-store"});this._srv=r.ok?((await r.json()).url||null):null}catch(e){this._srv=null}return this._srv},
   async sreq(path,opt={}){const u=await this.srv();if(!u)throw new Error("Sync-Speicher nicht erreichbar");
     let r;try{r=await fetch(u+path,{...opt,cache:"no-store",headers:opt.body?{"Content-Type":"application/json"}:{}})}catch(e){throw new Error("keine Verbindung")}
-    if(r.status===404)throw new Error("Code unbekannt");if(!r.ok)throw new Error("Speicher antwortet nicht ("+r.status+")");return r.json()},
+    if(r.status===404)throw new Error("Code unbekannt");if(!r.ok)throw Object.assign(new Error("Speicher antwortet nicht ("+r.status+")"),{code:r.status});return r.json()},
   code(){const c=this.cfg();return c?.srv?"SR-"+c.srv:c?.token||""},
-  async write(obj){const c=this.cfg();if(c.srv)return this.sreq("/s/"+c.srv,{method:"PUT",body:JSON.stringify(obj)});
+  // rev = Stand, den wir gelesen haben: Hat inzwischen jemand anders gespeichert, lehnt der Speicher ab (409) -> push() liest neu
+  async write(obj,rev){const c=this.cfg();if(c.srv)return this.sreq("/s/"+c.srv+(rev?"?rev="+rev:""),{method:"PUT",body:JSON.stringify(obj)});
     return this.req("/gists/"+c.gist,{method:"PATCH",body:JSON.stringify({files:{[this.FILE]:{content:JSON.stringify(obj)}}})})},
   // Umzug GitHub-Gist -> Familien-Code: alles mitnehmen (Listen + Geräte), danach braucht dieses Gerät keinen GitHub-Schlüssel mehr
   async migrate(){const c=this.cfg();if(!c?.gist)return;const r=await this.load(),sh=this.share();
@@ -153,7 +154,7 @@ const Sync = {
     else{const g=await this.req("/gists/"+c.gist),f=g.files[this.FILE];
       const raw=f?(f.truncated?await (await fetch(f.raw_url,{cache:"no-store"})).text():f.content):"{}";r=JSON.parse(raw||"{}")}
     if(r.devices&&typeof r.devices==="object"){this.devices=r.devices;store.set("syncDevs",r.devices)}
-    return {parts:this.norm(r),devices:r.devices||{}}},
+    return {parts:this.norm(r),devices:r.devices||{},rev:r.rev}},
   // beide Seiten geändert: nichts verlieren, alles zusammenführen
   merge(a,b){const u=(x,y,k)=>{const m=new Map();[...x,...y].forEach(e=>m.set(k(e),e));return [...m.values()]};
     const wd={...(a.wdel||{})};Object.entries(b.wdel||{}).forEach(([k,t])=>{if(!(wd[k]>=t))wd[k]=t});
@@ -183,8 +184,8 @@ const Sync = {
   async pull(){if(!this.ready()||this.busy)return;this.busy=true;
     try{const {parts}=await this.load(),at=store.get("syncAt",{}),sn=store.get("syncSnaps",{});let push=false,changed=false;
       for(const p of this.on()){const rp=parts[p],localNew=this.snap(p)!==sn[p],fresh=at[p]==null||at[p]<0;
-        if(rp&&(rp.at||0)>(at[p]||0)){
-          if(localNew||fresh||p==="watch"){const m=this.mergeP(p,rp.d,this.get(p),sn[p]);if(p==="watch"&&JSON.stringify(m)!==JSON.stringify(rp.d))push=true;this.set(p,m);if(localNew||fresh)push=true}else this.set(p,{...this.get(p),...rp.d});
+        if(rp&&(rp.at||0)!==at[p]){ // anders als zuletzt gesehen = geändert; nie „neuer als“, Geräte-Uhren gehen verschieden
+          if(localNew||fresh||p==="watch"){const m=this.mergeP(p,rp.d,this.get(p),sn[p]);if(p==="watch"&&JSON.stringify(m)!==JSON.stringify(rp.d))push=true;this.set(p,m);if(localNew||fresh)push=true}else{this.set(p,{...this.get(p),...rp.d});sn[p]=this.snap(p)}
           at[p]=rp.at;if(!push)sn[p]=this.snap(p);changed=true}
         else if(localNew||!rp)push=true}
       store.set("syncAt",at);store.set("syncSnaps",sn);
@@ -196,17 +197,20 @@ const Sync = {
     catch(e){this.fail(e)}finally{this.busy=false}},
   // lesen – zusammenführen – schreiben: so gehen Änderungen anderer Geräte/Personen nie verloren
   async push(){if(!this.ready())return;if(this.busy){this.changed();return}this.busy=true;
-    try{const {parts}=await this.load(),at=store.get("syncAt",{}),sn=store.get("syncSnaps",{}),now=Date.now();let changed=false;
-      for(const p of this.on()){const rp=parts[p];
-        if(rp&&(rp.at||0)>(at[p]||0)){changed=true;
-          // hier nichts geändert -> Stand der anderen übernehmen; zusammenführen holte sonst Gelöschtes zurück
-          if(this.snap(p)===sn[p]&&at[p]>=0&&p!=="watch"){this.set(p,{...this.get(p),...rp.d});at[p]=rp.at;sn[p]=this.snap(p);continue}
-          this.set(p,this.mergeP(p,rp.d,this.get(p),sn[p]))}
-        if(!rp||this.snap(p)!==sn[p]||(rp.at||0)>(at[p]||0)){parts[p]={at:now,d:this.get(p)};at[p]=now}
-        sn[p]=this.snap(p)}
-      const devs=this.devs();
-      await this.write({v:2,updatedAt:now,parts,devices:devs});
-      this.devices=devs;store.set("syncDevs",devs);store.set("syncAt",at);store.set("syncSnaps",sn);this.ok();if(changed)render()}
+    try{let changed=false;
+      for(let n=0;;n++){const {parts,rev}=await this.load(),at=store.get("syncAt",{}),sn=store.get("syncSnaps",{}),now=Date.now();
+        for(const p of this.on()){const rp=parts[p],other=rp&&(rp.at||0)!==at[p];
+          if(other){changed=true;
+            // hier nichts geändert -> Stand der anderen übernehmen; zusammenführen holte sonst Gelöschtes zurück
+            if(this.snap(p)===sn[p]&&at[p]>=0&&p!=="watch"){this.set(p,{...this.get(p),...rp.d});at[p]=rp.at;sn[p]=this.snap(p);continue}
+            this.set(p,this.mergeP(p,rp.d,this.get(p),sn[p]))}
+          if(other||!rp||this.snap(p)!==sn[p]){at[p]=Math.max(now,(rp&&rp.at||0)+1);parts[p]={at:at[p],d:this.get(p)}}
+          sn[p]=this.snap(p)}
+        const devs=this.devs();
+        try{await this.write({v:2,updatedAt:now,parts,devices:devs},rev)}
+        catch(e){if(e.code===409&&n<6){await new Promise(r=>setTimeout(r,100+Math.random()*400));continue}throw e} // jemand war schneller: neu lesen
+        this.devices=devs;store.set("syncDevs",devs);store.set("syncAt",at);store.set("syncSnaps",sn);break}
+      this.ok();if(changed)render()}
     catch(e){this.fail(e)}finally{this.busy=false}},
   changed(){if(!this.ready())return;clearTimeout(this.timer);this.timer=setTimeout(()=>this.push(),1500)},
   ok(){this.status="Verbunden · abgeglichen "+new Date().toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})+" Uhr";const el=document.getElementById("syncState");if(el)el.textContent=this.status},
@@ -380,6 +384,7 @@ function histPeriodsRaw(o,withNow){const rows=histRows(o).filter(r=>withNow||r[0
 const DSH=new Map(),dShort = d => {let r=DSH.get(d);if(r==null){r=new Date(d+"T12:00:00").toLocaleDateString("de-DE",{day:"2-digit",month:"2-digit"});DSH.set(d,r)}return r};
 function verdict(o){let v=VDC.get(o);if(!v){v=verdictRaw(o);VDC.set(o,v)}return v}
 function verdictRaw(o){const ps=histPeriods(o);
+  if(!HISTOK)return{t:"ok",l:"Der Preisverlauf wird gerade geladen.",s:"Preisverlauf lädt …",fresh:true};
   if(!ps.length)return{t:"ok",l:"SparRadar merkt sich ab heute den Preis. Kommt der Artikel wieder ins Angebot, siehst du hier, ob er billiger oder teurer ist.",s:"Preis wird beobachtet",fresh:true};
   const h=ps.map(x=>x.p),avg=h.reduce((a,b)=>a+b,0)/h.length,min=Math.min(...h),last=ps[ps.length-1],first=ps[0].from;
   if(o.o&&ps.length>=2&&avg<=o.p*1.05)return{t:"fake",l:`Vorsicht: Bei ${sname(o.s)} kostete das vorher meistens auch nur ${eur(avg)}. Der Rabatt ist also nicht echt.`,s:"Rabatt fraglich"};
@@ -651,18 +656,32 @@ function autoRenew(){const wo=ALLO.filter(o=>!isNextWk(o)),got=[];
   if(!got.length)return;S.list=[...new Set(S.list)];save();
   setTimeout(()=>toast(`🔄 ${got.length===1?got[0].n+" ist":got.length+" Artikel sind"} wieder im Angebot – auf dem Zettel automatisch erneuert`),600)}
 
+// Preisverlauf (ca. 9 MB) erst nach den Angeboten laden: die App ist sofort benutzbar, Hinweise zum Verlauf kommen kurz danach
+let HISTOK=false;
+async function loadHist(){let h;try{h=await (await fetch("data/history.json",{cache:"no-cache"})).json()}catch(e){return}
+  HIST=h;HISTOK=true;HPC=new WeakMap();HOC=new WeakMap();ALLO=RAW.map(checkDeal);optSync(1);render()}
+const staleDays=()=>META.generated?Math.floor((Date.now()-new Date(META.generated))/864e5):0;
+// Zettel merkt sich Name, Markt und Preis: verschwindet das Angebot aus den Daten, steht es unter „Abgelaufen“ statt spurlos weg zu sein
+function zMemo(){const old=store.get("zinfo",{}),m={};
+  S.list.forEach(id=>{const o=byId(id)||OLD.get(id);
+    if(o)m[id]={id,s:o.s,n:o.n,b:o.b,d:o.d,c:o.c,p:o.p,o:o.o,ap:o.ap,x:o.x,gp:o.gp,from:o.from,to:o.to,img:o.img};
+    else if(old[id]){m[id]=old[id];if(ALLO.length)OLD.set(id,old[id])}});
+  store.set("zinfo",m)}
+
 async function load(){
   try{
-    const [o,h,nm,bi]=await Promise.all([fetch("data/offers.json",{cache:"no-cache"}).then(r=>r.json()),fetch("data/history.json",{cache:"no-cache"}).then(r=>r.json()).catch(()=>({})),fetch("data/names.json",{cache:"no-cache"}).then(r=>r.json()).catch(()=>({})),fetch("data/img-bad.json",{cache:"no-cache"}).then(r=>r.json()).catch(()=>({}))]);
+    const [o,nm,bi]=await Promise.all([fetch("data/offers.json",{cache:"no-cache"}).then(r=>r.json()),fetch("data/names.json",{cache:"no-cache"}).then(r=>r.json()).catch(()=>({})),fetch("data/img-bad.json",{cache:"no-cache"}).then(r=>r.json()).catch(()=>({}))]);
     NAMES=Object.keys(nm||{});IMG_BAD=bi&&typeof bi==="object"?bi:{};o.offers.forEach(fixImg);
     fetch("app-version.json",{cache:"no-store"}).then(r=>r.json()).then(v=>{APPV=v||{};render()}).catch(()=>{});
-    META=o;HIST=h;HPC=new WeakMap();HOC=new WeakMap();
+    META=o;HPC=new WeakMap();HOC=new WeakMap();
     loadCashback().then(()=>render()); // Geld-zurück-Abzeichen an den Angeboten
-    RAW=appTwins(o.offers.filter(x=>!x.to||x.to>=SHOP));OLD=new Map(o.offers.filter(x=>x.to&&x.to<SHOP).map(x=>[x.id,x]));ALLO=RAW.map(checkDeal);ALLO.forEach(o=>{if(!o.id)o.id="m-"+norm(o.n)+"-"+o.p});optSync(1);twinFix();
-    seenStamp();autoRenew();
-    const g=new Date(o.generated);
+    // ohne Enddatum (Aldi, lidl.de): nur zeigen, wenn der Markt es in den letzten 8 Tagen noch gezeigt hat (UNDATED_DAYS im Abruf)
+    const lim=new Date(Date.now()-8*864e5).toISOString().slice(0,10),live=x=>x.to?x.to>=SHOP:(x.sn||String(o.generated||"").slice(0,10))>=lim;
+    RAW=appTwins(o.offers.filter(live));OLD=new Map(o.offers.filter(x=>!live(x)).map(x=>[x.id,x]));RAW.forEach(x=>(x.al||[]).forEach(i=>TWIN.set(i,x.id)));ALLO=RAW.map(checkDeal);ALLO.forEach(o=>{if(!o.id)o.id="m-"+norm(o.n)+"-"+o.p});optSync(1);twinFix();zMemo();
+    seenStamp();autoRenew();loadHist();
+    const g=new Date(o.generated),age=staleDays();
     const pr=flyerInfo();
-    document.getElementById("stand").innerHTML=`Wörth am Rhein · Stand ${g.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit"})}, ${g.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr · ${OFFERS.length} Angebote<span id="tick"></span>${pr.sum?`<br><button class="flyer" id="flyerBtn" aria-expanded="false">${pr.sum}</button>`:""}`;if(typeof tickShow==="function")tickShow();
+    document.getElementById("stand").innerHTML=`Wörth am Rhein · Stand ${g.toLocaleDateString("de-DE",{weekday:"short",day:"2-digit",month:"2-digit"})}, ${g.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr · ${OFFERS.length} Angebote<span id="tick"></span>${age>=2?`<b class="stale">Achtung: Die Angebote sind ${age} Tage alt. Preise können sich geändert haben.</b>`:""}${pr.sum?`${age>=2?"":"<br>"}<button class="flyer" id="flyerBtn" aria-expanded="false">${pr.sum}</button>`:""}`;if(typeof tickShow==="function")tickShow();
     document.getElementById("flyerInfo").innerHTML=pr.rows;
   }catch(e){
     if(META&&META.generated&&ALLO.length)return; // Audit 06.11.: Nachladen (freshen) scheiterte -> bisherige Angebote behalten, nächste Minute neu versuchen
@@ -1115,6 +1134,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  173:["SparRadar startet schneller: Die Angebote sind sofort da, der Preisverlauf kommt kurz danach. Bei schlechtem Empfang zeigt die App nach 3 Sekunden den gespeicherten Stand.","Einkaufszettel: Verschwindet ein Angebot, steht der Artikel jetzt unter „Abgelaufen“ statt einfach weg zu sein.","Familien-Zettel: Speichern zwei Handys gleichzeitig, geht nichts mehr verloren – auch wenn eine Uhr falsch geht.","Edeka: Doppelte Angebote zusammengelegt, der Preis ohne App kommt jetzt direkt von der Edeka-Marktseite.","Sind die Angebote älter als 2 Tage, warnt SparRadar oben. Angebote ohne Enddatum verschwinden von selbst."],
   172:["Grundpreis bei App-Angeboten stimmt jetzt (z. B. Lidl-Butter: 3,52 € statt 1,07 € pro Kilo) – damit auch Sortierung und Marktvergleich.","Rabatt-Warnung: Die Vorschau auf nächste Woche zählt nicht mehr als früherer Preis. Echte Rabatte werden nicht mehr als „nur auf dem Papier“ angezeigt.","Familien-Zettel: Was jemand löscht oder leert, bleibt gelöscht und kommt nicht mehr von einem anderen Handy zurück.","Eigene Einträge mit Sonderzeichen im Namen werden richtig angezeigt."],
   171:["Die Download-Links für die Android- und Windows-App liegen jetzt direkt bei SparRadar – sie funktionieren wie bisher."],
   170:["Lidl: Angebote ab Donnerstag/Freitag tragen jetzt das richtige „ab Do.“ – direkt aus dem Lidl-Prospekt gelesen.","Rewe-Bonus-Angebote zeigen jetzt den Preis (oder „Preis im Markt“).","Am PC liegt der „statt“-Preis nicht mehr über dem Bild.","Falsche Bilder (z. B. Mortadella) entfernt."],
@@ -1469,7 +1489,7 @@ function goneHTML(){const g=S.list.filter(id=>!byId(id)&&OLD.has(id)).map(id=>OL
   const alt=o=>{const k=tokKey(o),nn=norm(o.n),same=wo.filter(x=>tokKey(x)===k||(x.s===o.s&&norm(x.n)===nn)).sort((a,b)=>fin(a)-fin(b));
     if(same.length)return same.find(x=>x.s===o.s)||same[0];const c=sameElsewhere(o,wo).sort((a,b)=>fin(a.x)-fin(b.x))[0];return c?c.x:null};
   return `<section class="panel swaps gone"><h3>Abgelaufen</h3><p>Diese Angebote gelten nicht mehr.${g.some(alt)?" Wo es denselben Artikel wieder im Angebot gibt, kannst du ihn tauschen.":""}</p>
-   <div class="rows">${g.map(o=>{const x=alt(o);return `<div class="swap"><span><b>${esc(o.n)}</b><small>${esc(sname(o.s))} ${eur(fin(o))} · abgelaufen am ${fmtDate(o.to)}${x?` → jetzt ${esc(sname(x.s))} ${eur(fin(x))}`:" · gerade nirgends im Angebot"}</small></span>${x?`<button class="btn ghost sm" data-swap="${esc(o.id)}|${esc(x.id)}">Tauschen</button>`:""}<button class="ibtn" data-add="${esc(o.id)}" aria-label="${esc(o.n)} entfernen">${IC.x}</button></div>`}).join("")}</div></section>`}
+   <div class="rows">${g.map(o=>{const x=alt(o);return `<div class="swap"><span><b>${esc(o.n)}</b><small>${esc(sname(o.s))} ${eur(fin(o))} · ${o.to&&o.to<SHOP?"abgelaufen am "+fmtDate(o.to):"nicht mehr im Angebot"}${x?` → jetzt ${esc(sname(x.s))} ${eur(fin(x))}`:" · gerade nirgends im Angebot"}</small></span>${x?`<button class="btn ghost sm" data-swap="${esc(o.id)}|${esc(x.id)}">Tauschen</button>`:""}<button class="ibtn" data-add="${esc(o.id)}" aria-label="${esc(o.n)} entfernen">${IC.x}</button></div>`}).join("")}</div></section>`}
 // ---------- Einkaufszettel = Einkaufswagen (Kevins Wunsch) ----------
 // Antippen = liegt im Wagen. Am Handy schließt der letzte Artikel den Einkauf ab: Zettel leer, Einkauf mit Bericht in „Meine Einkäufe“.
 const TOUCH=()=>matchMedia("(hover:none) and (pointer:coarse)").matches;
@@ -2717,7 +2737,8 @@ setInterval(freshen,60*1000);  // jede Minute: neue Angebote sind spätestens 1 
 // Wann zuletzt nach neuen Prospekten gesucht wurde (Taktgeber, alle 5 min am Wochenende) – „Stand“ ist nur der letzte Abruf mit neuen Daten
 let TICK=0;
 async function tickLoad(){try{const u=await Sync.srv();if(!u)return;const t=(await (await fetch(u+"/tick",{cache:"no-store"})).json()).at;if(t){TICK=t;tickShow()}}catch(e){}}
-function tickShow(){const el=document.getElementById("tick");if(!el||!TICK)return;const d=new Date(TICK),today=new Date().toDateString()===d.toDateString();
+function tickShow(){const el=document.getElementById("tick");if(!el||!TICK)return;if(staleDays()>=2){el.textContent="";return} // Suche gestartet, aber nichts angekommen (PC aus): nicht frisch aussehen lassen
+  const d=new Date(TICK),today=new Date().toDateString()===d.toDateString();
   el.textContent=` · zuletzt nach Neuem gesucht: ${today?"":d.toLocaleDateString("de-DE",{weekday:"short"})+" "}${d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"})} Uhr`}
 tickLoad();setInterval(()=>{if(!document.hidden)tickLoad()},60*1000); // Audit 06.11.: nicht im Hintergrund abfragen
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickLoad()});
