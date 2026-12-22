@@ -161,7 +161,12 @@ const Sync = {
       coupons:u(a.coupons||[],b.coupons||[],c=>[c.id||"",c.s,c.k,c.t,c.v,c.to].join("|")),
       extra:u(a.extra||[],b.extra||[],x=>x.id),checked:[...new Set([...(a.checked||[]),...(b.checked||[])])],saved:(()=>{const m=new Map();[...(a.saved||[]),...(b.saved||[])].forEach(e=>{const k=e.id+"|"+e.d,o=m.get(k);m.set(k,o&&(o.off||e.off)?{...e,off:1}:e)});return [...m.values()]})(), // gelöscht (off) bleibt gelöscht
       trips:u(a.trips||[],b.trips||[],x=>x.id).sort((x,y)=>(y.at||"").localeCompare(x.at||"")),qty:{...(a.qty||{}),...(b.qty||{})}}},
-  mergeP(p,remote,local){return this.pick({...this.merge(remote,local)},p)},
+  // Zettel: base = letzter gemeinsamer Stand. Was dort war und auf einer Seite fehlt, wurde gelöscht/abgehakt -> nicht zurückholen
+  mergeP(p,remote,local,base){const m=this.pick({...this.merge(remote,local)},p);
+    if(p==="list"&&base){const b=JSON.parse(base),id=x=>x.id||x;
+      for(const k of["list","extra","checked"]){const was=new Set((b[k]||[]).map(id)),r=new Set((remote[k]||[]).map(id)),l=new Set((local[k]||[]).map(id));
+        m[k]=m[k].filter(x=>!was.has(id(x))||(r.has(id(x))&&l.has(id(x))))}}
+    return m},
   async connect(token,parts){
     if(/^SR-/.test(token)){const id=token.slice(3);store.set("sync",{srv:id});
       try{await this.load();if(parts)store.set("syncParts",parts);store.set("syncAt",{});store.set("syncSnaps",{});await this.pull(true);return true}
@@ -179,7 +184,7 @@ const Sync = {
     try{const {parts}=await this.load(),at=store.get("syncAt",{}),sn=store.get("syncSnaps",{});let push=false,changed=false;
       for(const p of this.on()){const rp=parts[p],localNew=this.snap(p)!==sn[p],fresh=at[p]==null||at[p]<0;
         if(rp&&(rp.at||0)>(at[p]||0)){
-          if(localNew||fresh||p==="watch"){const m=this.mergeP(p,rp.d,this.get(p));if(p==="watch"&&JSON.stringify(m)!==JSON.stringify(rp.d))push=true;this.set(p,m);if(localNew||fresh)push=true}else this.set(p,{...this.get(p),...rp.d});
+          if(localNew||fresh||p==="watch"){const m=this.mergeP(p,rp.d,this.get(p),sn[p]);if(p==="watch"&&JSON.stringify(m)!==JSON.stringify(rp.d))push=true;this.set(p,m);if(localNew||fresh)push=true}else this.set(p,{...this.get(p),...rp.d});
           at[p]=rp.at;if(!push)sn[p]=this.snap(p);changed=true}
         else if(localNew||!rp)push=true}
       store.set("syncAt",at);store.set("syncSnaps",sn);
@@ -193,7 +198,10 @@ const Sync = {
   async push(){if(!this.ready())return;if(this.busy){this.changed();return}this.busy=true;
     try{const {parts}=await this.load(),at=store.get("syncAt",{}),sn=store.get("syncSnaps",{}),now=Date.now();let changed=false;
       for(const p of this.on()){const rp=parts[p];
-        if(rp&&(rp.at||0)>(at[p]||0)){this.set(p,this.mergeP(p,rp.d,this.get(p)));changed=true}
+        if(rp&&(rp.at||0)>(at[p]||0)){changed=true;
+          // hier nichts geändert -> Stand der anderen übernehmen; zusammenführen holte sonst Gelöschtes zurück
+          if(this.snap(p)===sn[p]&&at[p]>=0&&p!=="watch"){this.set(p,{...this.get(p),...rp.d});at[p]=rp.at;sn[p]=this.snap(p);continue}
+          this.set(p,this.mergeP(p,rp.d,this.get(p),sn[p]))}
         if(!rp||this.snap(p)!==sn[p]||(rp.at||0)>(at[p]||0)){parts[p]={at:now,d:this.get(p)};at[p]=now}
         sn[p]=this.snap(p)}
       const devs=this.devs();
@@ -1107,6 +1115,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  172:["Grundpreis bei App-Angeboten stimmt jetzt (z. B. Lidl-Butter: 3,52 € statt 1,07 € pro Kilo) – damit auch Sortierung und Marktvergleich.","Rabatt-Warnung: Die Vorschau auf nächste Woche zählt nicht mehr als früherer Preis. Echte Rabatte werden nicht mehr als „nur auf dem Papier“ angezeigt.","Familien-Zettel: Was jemand löscht oder leert, bleibt gelöscht und kommt nicht mehr von einem anderen Handy zurück.","Eigene Einträge mit Sonderzeichen im Namen werden richtig angezeigt."],
   171:["Die Download-Links für die Android- und Windows-App liegen jetzt direkt bei SparRadar – sie funktionieren wie bisher."],
   170:["Lidl: Angebote ab Donnerstag/Freitag tragen jetzt das richtige „ab Do.“ – direkt aus dem Lidl-Prospekt gelesen.","Rewe-Bonus-Angebote zeigen jetzt den Preis (oder „Preis im Markt“).","Am PC liegt der „statt“-Preis nicht mehr über dem Bild.","Falsche Bilder (z. B. Mortadella) entfernt."],
   169:["Angebote, die erst später starten, zeigen jetzt direkt auf dem Bild „ab Do.“ (bzw. den Starttag) – so siehst du auf den ersten Blick, ab wann es sie gibt."],
@@ -1503,7 +1512,7 @@ const extraT=x=>x.p?extraP(x):(paidOf(x)?r2(paidOf(x).u*qty(x.id)):0);
 // „3x Joghurt“, „Brot 1,99“, „Kaffee 4,49 €“ -> Menge, Name, Preis
 // Eigener Eintrag mit gewähltem Markt (Auswahl neben dem Eingabefeld; leer = Sonstiges)
 const exS=()=>S.zMkt&&STORES[S.zMkt]?{s:S.zMkt}:{};
-const mktSel=(id,cur,cls,lbl)=>`<select ${id?`id="${id}"`:""} class="${cls}" aria-label="${lbl}" title="${lbl}"><option value="">${id?"Markt: egal":"Sonstiges"}</option>${Object.keys(STORES).map(k=>`<option value="${k}"${k===cur?" selected":""}>${esc(sname(k))}</option>`).join("")}</select>`;
+const mktSel=(id,cur,cls,lbl)=>`<select ${id?`id="${id}"`:""} class="${cls}" aria-label="${esc(lbl)}" title="${esc(lbl)}"><option value="">${id?"Markt: egal":"Sonstiges"}</option>${Object.keys(STORES).map(k=>`<option value="${k}"${k===cur?" selected":""}>${esc(sname(k))}</option>`).join("")}</select>`;
 function parseExtra(v){let q=1,n=v.trim(),p=0,m=n.match(/^(\d{1,2})\s*[x×*]\s*(.+)$/i)||n.match(/^(\d{1,2})\s+(.+)$/);
   if(m&&+m[1]>0&&+m[1]<50){q=+m[1];n=m[2]}
   m=n.match(/^(.*?)\s+(\d{1,3}[,.]\d{1,2})\s*€?$/)||n.match(/^(.*?)\s+(\d{1,3})\s*€$/);if(m){n=m[1];p=parseFloat(m[2].replace(",","."))}

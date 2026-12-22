@@ -418,6 +418,21 @@ def pack_unit_price(price, text):
     return round(price / amt, 2), unit
 
 
+def fix_app_gp(o):
+    """kaufDA nennt bei App-Angeboten oft den Grundpreis des App-Preises. „gp“ gehört aber immer zum Normalpreis „p“,
+    die App rechnet selbst auf den App-Preis um (Lidl-Butter 22.12.: 1,07 statt 3,52 €/kg). Die Packungsgröße entscheidet,
+    zu welchem der beiden Preise der Grundpreis passt; ohne Größe oder ohne klaren Treffer bleibt er stehen."""
+    gp, p, ap = o.get("gp") or {}, o.get("p"), o.get("ap")
+    if o.get("src") != "kaufda.de" or not (gp.get("v") and p and ap and ap < p):
+        return
+    amts = [int(n or 1) * float(v.replace(",", ".")) / (1000 if u.lower() in ("g", "ml") else 1)
+            for n, v, u in re.findall(r"(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(?=(?:(?:-|–|/|bis)\s*\d+(?:[.,]\d+)?\s*)*-?\s*(kg|g|ml|l|liter)\b)",
+                                      f"{o.get('n')} {o.get('d') or ''}", re.I)]
+    err = lambda price: min((abs(price / a / gp["v"] - 1) for a in amts if a > 0), default=1)
+    if err(ap) < 0.1 and err(ap) < err(p):
+        o["gp"] = {**gp, "v": round(gp["v"] * p / ap, 2)}
+
+
 def fake_old(price, old, up, text):
     """kaufDA liefert als „statt“-Preis manchmal den Kilo-/Literpreis oder den Preis der ganzen Packung
     (10 x 0,75 € -> „statt 7,50 €“). Das ist kein Rabatt."""
@@ -1957,6 +1972,8 @@ def update_history(offers, today):
     for o in offers:
         if not o.get("p") or o.get("bo"):  # kein Ladenpreis (Rewe-Bonus-Guthaben) -> nicht in den Preisverlauf
             continue
+        if (o.get("from") or "") > today:  # Vorschau: gilt noch nicht, sonst sähe der eigene Preis später wie „letztes Mal“ aus
+            continue
         k = f"{o['s']}|{norm(o['n'])[:40]}"
         rows = hist.setdefault(k, [])
         bk, q = hist_tag(o)
@@ -2360,6 +2377,7 @@ def finalize(offers, save_uvp=False):
             up = pack_unit_price(o.get("p"), f"{o.get('n')} {o.get('d') or ''}")
             if up:
                 o["gp"] = {"v": up[0], "u": up[1]}
+        fix_app_gp(o)
     mem = learn_uvp(offers, load("uvp.json", {}), today)
     n = borrow_uvp(offers, mem)
     if save_uvp:
