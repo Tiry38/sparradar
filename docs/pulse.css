@@ -410,3 +410,15 @@ html::before{animation:none}
 
 /* v173: Angebote älter als 2 Tage */
 #stand .stale{display:block;width:fit-content;margin:6px 0 4px;padding:6px 10px;border-radius:10px;background:#ffd54a;color:#2a1d00;font-weight:700}
+
+/* v174: eigene Rückfragen (ask) */
+dialog.ask{border:0;color:var(--fg);margin:auto;padding:0;display:block;max-height:calc(100dvh - 32px);overflow:auto}
+dialog.ask:not([open]){display:none}
+dialog.ask::backdrop{background:rgba(10,16,14,.6)}
+.ask form{display:grid;width:100%;box-sizing:border-box;gap:14px;padding:22px 20px 20px;text-align:left}
+.ask p{margin:0;line-height:1.45}
+.ask input{width:100%;box-sizing:border-box;min-height:52px;padding:0 16px;border:2px solid var(--muted);border-radius:14px;background:transparent;color:var(--fg);font:600 1.2rem var(--f-display)}
+.ask input:focus{outline:0;border-color:var(--accent)}
+.ask .factions{padding:0;margin:0;border:0}
+.ask .btn{min-height:48px}
+.ask .btn.danger{background:#b3261e;color:#fff;box-shadow:none}

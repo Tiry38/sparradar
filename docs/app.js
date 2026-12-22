@@ -483,6 +483,18 @@ const PH=(long,short)=>innerWidth<560?short:long;
 // PC: Taste „/“ springt in die Suche (wie bei vielen Websites)
 document.addEventListener("keydown",e=>{if(e.key!=="/"||e.ctrlKey||e.metaKey||e.altKey||S.sheet||document.activeElement?.matches("input,textarea,select"))return;
   const q=document.getElementById("q");if(!q)return;e.preventDefault();if(S.tab!=="offers"){S.tab="offers";render()}q.focus()});
+// Eigene Rückfrage statt confirm()/prompt(): die zeigt die Android-App (WebView) nicht an, dort passierte beim Tippen nichts.
+// Ergebnis: true bzw. eingegebener Text; null = abgebrochen (Knopf, daneben tippen, Escape, Zurück-Taste)
+function ask({t,p="",ok,no="Abbrechen",val,mode="text",danger}){return new Promise(res=>{
+  const d=document.createElement("dialog"),inp=val!==undefined;d.className="exitbox ask";d.setAttribute("aria-label",t);if(danger)d.setAttribute("role","alertdialog");
+  d.innerHTML=`<form method="dialog"><h3>${esc(t)}</h3>${p?`<p>${esc(p)}</p>`:""}${inp?`<input type="text" inputmode="${mode}" value="${esc(val)}" aria-label="${esc(t)}" autocomplete="off" enterkeyhint="done">`:""}
+   <div class="factions"><button type="button" class="btn ghost" data-no>${esc(no)}</button><button class="btn${danger?" danger":""}" value="ok">${esc(ok)}</button></div></form>`;
+  ["click","keydown"].forEach(ev=>d.addEventListener(ev,e=>{e.stopPropagation();if(ev==="click"&&(e.target===d||e.target.closest("[data-no]")))d.close()}));
+  const end=v=>{d.remove();res(v)}; // sofort beim Tippen; das „close“-Ereignis kommt auf langsamen Geräten spürbar später
+  d.addEventListener("submit",e=>{e.preventDefault();end(inp?d.querySelector("input").value:true)});
+  d.addEventListener("close",()=>end(null));
+  document.body.appendChild(d);d.showModal();if(inp)d.querySelector("input").select();else if(danger)d.querySelector("[data-no]").focus()})}
+const askOpen=()=>document.querySelector("dialog.ask[open]");
 function askCheaper(o,c){
   let el=document.getElementById("cheapAsk");
   if(!el){el=document.createElement("div");el.id="cheapAsk";el.className="exitask";document.body.appendChild(el)}
@@ -1067,7 +1079,7 @@ function voiceAdd(txt){const its=voiceItems(txt);if(!its.length){toast("Nichts v
 const Voice={rec:null,on:false,err:"",
   ok(){return !!(window.SpeechRecognition||window.webkitSpeechRecognition)&&!window.__SR_DESKTOP__},
   start(){if(this.on){this.stop();return}
-    if(!store.get("voiceOk",false)){if(!confirm("Spracheingabe: Chrome schickt deine Aufnahme dafür an die Spracherkennung von Google. SparRadar speichert davon nichts.\n\nJetzt sprechen?"))return;store.set("voiceOk",true)}
+    if(!store.get("voiceOk",false)){ask({t:"Jetzt sprechen?",p:"Chrome schickt deine Aufnahme an die Spracherkennung von Google. SparRadar speichert davon nichts.",ok:"Sprechen"}).then(y=>{if(y){store.set("voiceOk",true);this.start()}});return}
     const R=window.SpeechRecognition||window.webkitSpeechRecognition;let r,fin="";
     try{r=new R()}catch(e){toast("Spracheingabe geht hier leider nicht. Tipp: das Mikrofon auf der Tastatur nutzen.");return}
     this.rec=r;this.err="";r.lang="de-DE";r.interimResults=true;r.maxAlternatives=1;r.continuous=false;
@@ -1134,6 +1146,7 @@ function renderLightbox(){const u=S.lightbox,pg=/zoomlarge_page_/.test(u||"");re
 // ---------- „Was ist neu“ nach einem Update ----------
 // Bei jeder neuen Version hier oben einen Eintrag ergänzen (Schlüssel = Nummer aus app.js?v= in index.html)
 const CHANGES={
+  174:["Rückfragen wie „Einkaufszettel leeren?“ sind jetzt eigene Fenster von SparRadar. Damit gehen sie auch in der Android-App – genauso wie Budget festlegen und Bon-Artikel ändern."],
   173:["SparRadar startet schneller: Die Angebote sind sofort da, der Preisverlauf kommt kurz danach. Bei schlechtem Empfang zeigt die App nach 3 Sekunden den gespeicherten Stand.","Einkaufszettel: Verschwindet ein Angebot, steht der Artikel jetzt unter „Abgelaufen“ statt einfach weg zu sein.","Familien-Zettel: Speichern zwei Handys gleichzeitig, geht nichts mehr verloren – auch wenn eine Uhr falsch geht.","Edeka: Doppelte Angebote zusammengelegt, der Preis ohne App kommt jetzt direkt von der Edeka-Marktseite.","Sind die Angebote älter als 2 Tage, warnt SparRadar oben. Angebote ohne Enddatum verschwinden von selbst."],
   172:["Grundpreis bei App-Angeboten stimmt jetzt (z. B. Lidl-Butter: 3,52 € statt 1,07 € pro Kilo) – damit auch Sortierung und Marktvergleich.","Rabatt-Warnung: Die Vorschau auf nächste Woche zählt nicht mehr als früherer Preis. Echte Rabatte werden nicht mehr als „nur auf dem Papier“ angezeigt.","Familien-Zettel: Was jemand löscht oder leert, bleibt gelöscht und kommt nicht mehr von einem anderen Handy zurück.","Eigene Einträge mit Sonderzeichen im Namen werden richtig angezeigt."],
   171:["Die Download-Links für die Android- und Windows-App liegen jetzt direkt bei SparRadar – sie funktionieren wie bisher."],
@@ -2385,7 +2398,7 @@ function navSync(){const want=(S.tab!=="offers"?1:0)+(S.tab==="list"&&S.zMkt==="
   if(NAV>want){const n=NAV-want;NAV=want;IGNORE_POP++;history.go(-n)}}
 addEventListener("popstate",()=>{
   if(IGNORE_POP>0){IGNORE_POP--;return}
-  const ca=document.getElementById("cheapAsk");if(ca&&!ca.hidden){ca.hidden=true;history.pushState(NAV?{sr:NAV}:{sr:"guard"},"");return}
+  const ca=document.getElementById("cheapAsk"),aq=askOpen();if(aq||(ca&&!ca.hidden)){if(aq)aq.close();else ca.hidden=true;history.pushState(NAV?{sr:NAV}:{sr:"guard"},"");return}
   if(NAV===0){askExit();return}   // ganz am Anfang angekommen: fragen, ob die App geschlossen werden soll
   NAV=Math.max(0,NAV-1);
   if(S.lightbox)S.lightbox=null;else if(S.sheet)S.sheet=null;else if(S.tab==="list"&&S.zMkt==="done"){S.zMkt="";save();scrollTo({top:0})}else if(S.tab!=="offers"){S.tab="offers";scrollTo({top:0})}
@@ -2517,8 +2530,8 @@ document.addEventListener("click",e=>{
   if(b.id==="openK"){S.sheet="k";render();return}
   if(b.id==="openFilter"||b.id==="openFilter2"){S.sheet="filter";render();return}
   if(b.dataset.zoom){S.lightbox=b.dataset.zoom;render();return}
-  if(b.dataset.badimg){if(!confirm("Zeigt das Bild einen anderen Artikel? Dann wird es auf diesem Gerät ausgeblendet."))return;
-    IMG_MINE.add(imgId(b.dataset.badimg));store.set("badimg",[...IMG_MINE].slice(-300));[...RAW,...ALLO,...OLD.values()].forEach(fixImg);S.dImg=0;render();toast("🖼️ Bild ausgeblendet – danke!");return}
+  if(b.dataset.badimg){ask({t:"Falsches Bild?",p:"Zeigt das Bild einen anderen Artikel, wird es auf diesem Gerät ausgeblendet.",ok:"Ausblenden"}).then(y=>{if(!y)return;
+    IMG_MINE.add(imgId(b.dataset.badimg));store.set("badimg",[...IMG_MINE].slice(-300));[...RAW,...ALLO,...OLD.values()].forEach(fixImg);S.dImg=0;render();toast("🖼️ Bild ausgeblendet – danke!")});return}
   if(b.dataset.dimg!==undefined){S.dImg=+b.dataset.dimg;render();return}
   if(b.id==="openSettings"){S.sheet="settings";render();checkVersion();return}
   if(b.id==="settingsBtn"){S.sheet="settings";render();checkVersion();return}
@@ -2530,11 +2543,11 @@ document.addEventListener("click",e=>{
   if(b.dataset.share){const sh={...Sync.share()};sh[b.dataset.share]=!sh[b.dataset.share];Sync.setShare(sh);render();Sync.pull().then(()=>{toast(sh[b.dataset.share]?`${Sync.PARTS[b.dataset.share].n} wird jetzt geteilt`:`${Sync.PARTS[b.dataset.share].n} bleibt jetzt nur auf diesem Gerät`);render()});return}
   if(b.dataset.pick){const sh={...(store.get("syncPick",null)||DEF_PICK)};sh[b.dataset.pick]=!sh[b.dataset.pick];store.set("syncPick",sh);render();return}
   if(b.id==="syncCreate"){b.disabled=true;toast("Erstelle Code …");Sync.create(store.get("syncPick",null)||DEF_PICK).then(()=>{toast("Fertig! Jetzt „Code kopieren“ und an die anderen Geräte schicken.");render();setTimeout(()=>document.getElementById("syncPanel")?.scrollIntoView({block:"start",behavior:"smooth"}),80)},e=>{b.disabled=false;toast("Hat nicht geklappt: "+e.message)});return}
-  if(b.id==="syncMigrate"){if(!confirm("Auf einen SparRadar-Code umziehen? Merkliste, Zettel, Coupons und Geräte werden mitgenommen."))return;b.disabled=true;toast("Ziehe um …");
-    Sync.migrate().then(()=>{toast("Umgezogen! Jetzt den neuen Code auf deinen anderen Geräten einfügen.");render()},e=>{b.disabled=false;toast("Hat nicht geklappt: "+e.message)});return}
+  if(b.id==="syncMigrate"){ask({t:"Auf einen SparRadar-Code umziehen?",p:"Merkliste, Zettel, Coupons und Geräte werden mitgenommen.",ok:"Umziehen"}).then(y=>{if(!y)return;b.disabled=true;toast("Ziehe um …");
+    Sync.migrate().then(()=>{toast("Umgezogen! Jetzt den neuen Code auf deinen anderen Geräten einfügen.");render()},e=>{b.disabled=false;toast("Hat nicht geklappt: "+e.message)})});return}
   if(b.id==="syncMigDone"){const c=Sync.cfg();delete c.from;store.set("sync",c);render();return}
   if(b.id==="syncNow"){Sync.pull().then(()=>toast(Sync.status));return}
-  if(b.id==="syncOff"){if(confirm("Verbindung auf diesem Gerät trennen? Deine Listen bleiben hier gespeichert.")){Sync.disconnect();render()}return}
+  if(b.id==="syncOff"){ask({t:"Verbindung trennen?",p:"Deine Listen bleiben auf diesem Gerät gespeichert.",ok:"Trennen",danger:1}).then(y=>{if(y){Sync.disconnect();render()}});return}
   if(b.dataset.sort){S.sort=b.dataset.sort;render();return}
   if(b.dataset.toggleapp){S.useApp=!S.useApp;save();render();return}
   if(b.dataset.freset){S.stores.clear();S.cats.clear();S.sort="off";S.limit=60;S.flt={min:0,max:0,bio:0,vegan:0,real:0,app:0,noapp:0,low:0,cb:0};fltStore();render();return}
@@ -2588,7 +2601,7 @@ document.addEventListener("click",e=>{
   if(b.dataset.golow){toast(quickToggle("low")?"Filter an: nur Preis-Alarme – wechselst du den Markt, geht er von selbst aus":"Filter aus: alle Angebote");return}
   if(b.dataset.swapall){let n=0;b.dataset.swapall.split(",").forEach(p=>{const [a,c]=p.split("|"),i=S.list.indexOf(a);if(i>=0&&!S.list.includes(c)){S.list[i]=c;if(S.qty[a]){S.qty[c]=S.qty[a];delete S.qty[a]}n++}});save();toast(`${n} Artikel getauscht`);render();return}
   if(b.id==="watchFromSearch"){const k=S.q.trim();if(k&&!S.watch.some(w=>norm(w.k)===norm(k)))wAdd({k});save();toast(`„${k}“ wird beobachtet`);S.tab="watch";render();return}
-  if(b.id==="clearList"){if(!confirm("Den ganzen Einkaufszettel leeren?"))return;S.list=[];S.extra=[];S.checked=[];save();render();return}
+  if(b.id==="clearList"){ask({t:"Einkaufszettel leeren?",p:"Alle Artikel werden entfernt.",ok:"Zettel leeren",danger:1}).then(y=>{if(!y)return;S.list=[];S.extra=[];S.checked=[];save();render()});return}
   if(b.dataset.lastgo){const g=b.dataset.lastgo,ids=S.tripIds||[];S.sheet=null;
     if(g==="direct"){finishTrip(ids,false);toast("✓ Einkauf erledigt – steht unter „Abgeschlossene Einkäufe“");return}
     const t=buildTrip(ids),ms=t&&tripStore(t);S.tripIds=null;if(ms&&STORES[ms])S.zMkt=ms;save();render();
@@ -2622,19 +2635,19 @@ document.addEventListener("click",e=>{
   if(b.dataset.bonmore&&BON.r){BON.more=!BON.more;render();return}
   if(b.dataset.bonx!=null&&BON.r){const x=BON.r.items[+b.dataset.bonx];if(x)x.on=!x.on;render();return}
   if(b.dataset.bonedit!=null&&BON.r){const x=BON.r.items[+b.dataset.bonedit];if(!x)return;
-    const v=prompt("Artikel ändern (Menge x Name Preis), z. B. „2x Joghurt 1,98“:",(x.q>1?x.q+"x ":"")+x.n+" "+String(x.p.toFixed(2)).replace(".",","));
-    if(v!=null){if(!v.trim()){x.on=false}else{const e=parseExtra(v);x.n=e.n;x.q=e.q||1;if(e.p)x.p=e.p;x.on=true}render()}return}
+    ask({t:"Artikel ändern",p:"Menge, Name und Preis, z. B. „2x Joghurt 1,98“. Leer = nicht übernehmen.",ok:"Übernehmen",val:(x.q>1?x.q+"x ":"")+x.n+" "+String(x.p.toFixed(2)).replace(".",",")}).then(v=>{
+    if(v!=null){if(!v.trim()){x.on=false}else{const e=parseExtra(v);x.n=e.n;x.q=e.q||1;if(e.p)x.p=e.p;x.on=true}render()}});return}
   if(b.dataset.bonstore&&BON.r){BON.r.s=b.dataset.bonstore;render();return}
   if(b.dataset.bonsave){const dv=document.getElementById("bonDate")?.value;if(BON.r&&dv)BON.r.d=dv;bonSave();return}
   if(b.dataset.tripopen){hideTripPop();showDone(b.dataset.tripopen);return}
   if(b.dataset.savedopen){S.sheet="saved";render();return}
   if(b.dataset.saveddel){const x=S.saved[+b.dataset.saveddel];if(x){x.off=1;save();render();toast(`„${x.n}“ zählt nicht mehr`)}return}
-  if(b.dataset.savedreset){if(!confirm("Den ganzen Gespart-Zähler auf 0 setzen?"))return;S.saved.forEach(x=>x.off=1);S.sheet=null;save();render();toast("Gespart-Zähler steht wieder auf 0");return}
-  if(b.dataset.tripdel){if(!confirm("Diesen Einkauf aus dem Verlauf löschen?"))return;S.trips=S.trips.filter(x=>x.id!==b.dataset.tripdel);S.sheet=null;save();render();return}
+  if(b.dataset.savedreset){ask({t:"Gespart-Zähler auf 0 setzen?",ok:"Auf 0 setzen",danger:1}).then(y=>{if(!y)return;S.saved.forEach(x=>x.off=1);S.sheet=null;save();render();toast("Gespart-Zähler steht wieder auf 0")});return}
+  if(b.dataset.tripdel){ask({t:"Einkauf löschen?",p:"Er verschwindet aus deinem Verlauf.",ok:"Löschen",danger:1}).then(y=>{if(!y)return;S.trips=S.trips.filter(x=>x.id!==b.dataset.tripdel);S.sheet=null;save();render()});return}
   if(b.dataset.tripmore){S.tripLimit=(S.tripLimit||10)+20;render();return}
   if(b.dataset.tpclose){hideTripPop();return}
   if(b.dataset.readd){readd(b.dataset.readd);return}
-  if(b.dataset.budget){const v=prompt("Budget für diesen Einkauf in Euro (leer lassen = kein Budget):",S.budget?String(S.budget).replace(".",","):"");if(v===null)return;S.budget=Math.max(0,parseFloat(v.replace(",","."))||0);save();render();return}
+  if(b.dataset.budget){ask({t:"Budget für diesen Einkauf",p:"Betrag in Euro. Leer = kein Budget.",ok:"Speichern",val:S.budget?String(S.budget).replace(".",","):"",mode:"decimal"}).then(v=>{if(v===null)return;S.budget=Math.max(0,parseFloat(v.replace(",","."))||0);save();render()});return}
   if(b.dataset.ztab!==undefined){const wasD=S.zMkt==="done";S.zMkt=b.dataset.ztab;save();hideSugg();render();if(S.zMkt==="done"||wasD)scrollTo({top:0});{const z=document.querySelector(".receipt .ztabs"),t=z&&z.querySelector('.ztab[aria-selected="true"]');if(t)z.scrollLeft=t.offsetLeft-z.offsetLeft-(z.clientWidth-t.offsetWidth)/2}if(STORES[S.zMkt]&&!NST)loadNst();return}
   if(b.dataset.delextra){S.extra=S.extra.filter(x=>x.id!==b.dataset.delextra);save();render();return}
   if(b.id==="toTop"){scrollTo({top:0,behavior:"smooth"});return}
@@ -2723,7 +2736,7 @@ document.body.appendChild(topBtn);addEventListener("scroll",()=>{topBtn.hidden=s
 // neue Angebote nachladen. Nie mitten in einer Eingabe oder bei offenem Fenster.
 const MYV=((document.querySelector('script[src*="app.js"]')||{}).src||"").match(/v=(\d+)/)?.[1];
 async function freshen(){
-  if(freshen.busy||document.hidden||S.sheet||document.activeElement?.matches("input,select,textarea"))return;
+  if(freshen.busy||document.hidden||S.sheet||askOpen()||document.activeElement?.matches("input,select,textarea"))return;
   freshen.busy=1;freshen.last=Date.now(); // Audit 06.11.: Minuten-Takt und Zurückkehren ins Fenster starteten sonst zwei Nachlade-Läufe
   try{
     const v=(await (await fetch("index.html",{cache:"no-store"})).text()).match(/app\.js\?v=(\d+)/)?.[1];
@@ -2745,7 +2758,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)tickLoad()
 // Samstag 22 Uhr: offene App wechselt von selbst auf die Angebote ab Montag
 // Audit 06.11.: nicht mitten in einer Eingabe oder bei offenem Fenster (Bon, Scanner); auch Sonntag -> Montag (TODAY wechselt, SHOP nicht)
 setInterval(()=>{const d=new Date(),t=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
-  if((shopFrom()!==SHOP||t!==TODAY)&&(document.hidden||!(S.sheet||document.activeElement?.matches("input,select,textarea"))))location.reload()},60*1000);
+  if((shopFrom()!==SHOP||t!==TODAY)&&(document.hidden||!(S.sheet||askOpen()||document.activeElement?.matches("input,select,textarea"))))location.reload()},60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&Date.now()-(freshen.last||0)>60*1000){freshen.last=Date.now();freshen()}});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)Sync.pull()});
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&S.checked.length&&(S.list.length||S.extra.length))wakeOn()});
