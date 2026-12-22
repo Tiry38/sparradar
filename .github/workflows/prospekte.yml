@@ -64,6 +64,7 @@ jobs:
           # Zwischenzeit kommt, bleibt "neu" und wird beim nächsten Durchgang nach Ablauf der 3 Stunden geholt.
           SEIT=$(date -u -d '-3 hours' +%Y-%m-%dT%H:%M:%SZ)
           K=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow angebote.yml --limit 10 --json createdAt,conclusion -q "[.[]|select(.conclusion==\"success\" and .createdAt>\"$SEIT\")]|length")
+          if [ -z "$N" ] || [ -z "$K" ]; then echo "GitHub-Abfrage fehlgeschlagen – lieber nichts starten"; exit 0; fi
           if [ "${N:-0}" -gt 0 ]; then echo "Abruf läuft schon – nicht doppelt starten"
           elif [ "${K:-0}" -gt 0 ]; then echo "Letzter kompletter Abruf jünger als 3 Stunden – später"
           else gh workflow run angebote.yml --ref main; fi

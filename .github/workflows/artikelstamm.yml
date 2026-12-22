@@ -2,9 +2,9 @@ name: Artikelstamm aktualisieren
 
 # Holt einmal pro Woche die in Deutschland meistgekauften Artikel aus Open Food Facts /
 # Open Beauty Facts für die Vorschläge in Suche und Merkliste (docs/data/catalog.json).
+# Takt kommt vom Cloudflare-Taktgeber (sonntags 2:10 UTC). GitHub-Zeitplan entfernt (22.12.2026): er lief ohne
+# Sperre zusätzlich und doppelt; ein abgebrochener Lauf wird vom Nachholer am Heim-PC neu gestartet.
 on:
-  schedule:
-    - cron: "40 2 * * 0"   # sonntags ca. 3:40 / 4:40 Uhr deutscher Zeit
   workflow_dispatch: {}
 
 permissions:

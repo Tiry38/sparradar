@@ -24,7 +24,7 @@ jobs:
         if: github.event_name == 'schedule'
         run: |
           H=$(python3 -c "import json,datetime as d;g=d.datetime.fromisoformat(json.load(open('docs/data/stand.json'))['generated']);print(int((d.datetime.now(d.timezone.utc)-g).total_seconds()//3600))" 2>/dev/null || echo 99)
-          if [ "$H" -lt 6 ]; then echo "skip=1" >> $GITHUB_OUTPUT; echo "Letzter Abruf vor $H h – diesmal übersprungen"; fi
+          if [ "$H" -lt 12 ]; then   # 22.12.2026: 12 statt 6 h, die Reserve kam oft 7 h zu spät und rief dann doppelt ab echo "skip=1" >> $GITHUB_OUTPUT; echo "Letzter Abruf vor $H h – diesmal übersprungen"; fi
 
       - uses: actions/setup-python@v6
         if: steps.gate.outputs.skip != '1'
