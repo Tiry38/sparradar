@@ -41,8 +41,9 @@ export default {
     if (req.method !== 'POST' || +(req.headers.get('Content-Length') || 0) > 5000) return aus({ fehler: 'ungültig' }, 400);
     let d; try { d = JSON.parse((await req.text()).slice(0, 5000)) } catch { return aus({ fehler: 'ungültig' }, 400) }
     if (!pruefe(d)) return aus({ fehler: 'ungültig' }, 400);
-    /* Gleiches Rad, gleiche ID: spart dem Hersteller doppelte Einträge */
-    const merk = new Request('https://velo-id.intern/' + d.sku + '/' + d.wahl.join('_').replace(/\//g, '-')), lager = caches.default, da = await lager.match(merk);
+    /* Gleiches Rad, gleiche ID: spart dem Hersteller doppelte Einträge. Schlüssel aus ALLEN Angaben, sonst rutscht ein falscher Preis oder Teilename ungeprüft durch */
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([d.sku, d.produkt, d.wahl, d.teile, d.preis])));
+    const merk = new Request('https://velo-id.intern/' + [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('')), lager = caches.default, da = await lager.match(merk);
     if (da) return aus(await da.json());
     const ip = req.headers.get('CF-Connecting-IP') || '', jetzt = Date.now(), L = (letzte.get(ip) || []).filter(t => jetzt - t < 6e5);
     if (L.length >= 12) return aus({ fehler: 'zu oft' }, 429);
