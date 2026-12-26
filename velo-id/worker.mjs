@@ -16,7 +16,9 @@ export async function holeId({ sku, produkt, wahl, teile, preis }, f = fetch) {
   for (const w of wahl) { const [q, a] = w.split('/'); await (await hol(`/bc/update/configuration/question/${q}/answer/${a}/product/${produkt}/`)).text() }
   /* Vor dem Speichern nachlesen: Stimmen Preis und jedes Teil? Sonst lieber keine ID als eine falsche */
   const glatt = s => s.replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
-  const ue = (await (await hol(`/modal/configurationoverview/index/id/${sku}/`)).json()).html || '', da = glatt(ue.replace(/<[^>]+>/g, ' ')), weg = teile.filter(n => !da.includes(glatt(n)));
+  const ue = (await (await hol(`/modal/configurationoverview/index/id/${sku}/`)).json()).html || '', da = [...ue.matchAll(/td-description[^>]*>([\s\S]*?)<\/td>/g)].map(m => glatt(m[1].replace(/<[^>]+>/g, ' ')));
+  /* Ganzer Name, nicht nur enthalten: „Explora Moderate“ steckt auch in „Explora Moderate Wide“. Reifen kommen ohne den Teil ab dem Zollzeichen */
+  const weg = teile.filter(n => !da.some(x => x === glatt(n) || x.startsWith(glatt(n) + '"')));
   if (weg.length) throw Error('Teil nicht übernommen: ' + weg.join(', '));
   const t = (await (await hol(`/modal/configurationsave/index/id/${sku}/`)).json()).html || '';
   const id = /V\d\d-ID-\d{6,10}/.exec(t), p = /class="price">\s*([\d.]+)(?:,\d+)?/.exec(t);
@@ -45,9 +47,12 @@ export default {
     const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([d.sku, d.produkt, d.wahl, d.teile, d.preis])));
     const merk = new Request('https://velo-id.intern/' + [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('')), lager = caches.default, da = await lager.match(merk);
     if (da) return aus(await da.json());
-    const ip = req.headers.get('CF-Connecting-IP') || '', jetzt = Date.now(), L = (letzte.get(ip) || []).filter(t => jetzt - t < 6e5);
-    if (L.length >= 12) return aus({ fehler: 'zu oft' }, 429);
-    letzte.set(ip, [...L, jetzt]); if (letzte.size > 2000) letzte.clear();
+    /* Bei jeder Anfrage alles Ältere als 10 Minuten vergessen. Dazu eine Grenze für alle zusammen */
+    const ip = req.headers.get('CF-Connecting-IP') || '', jetzt = Date.now(); let alle = 0;
+    for (const [k, v] of letzte) { const n = v.filter(t => jetzt - t < 6e5); alle += n.length; if (n.length) letzte.set(k, n); else letzte.delete(k) }
+    const L = letzte.get(ip) || [];
+    if (L.length >= 12 || alle >= 150) return aus({ fehler: 'zu oft' }, 429);
+    letzte.set(ip, [...L, jetzt]);
     try {
       const x = await holeId(d);
       ctx.waitUntil(lager.put(merk, new Response(JSON.stringify(x), { headers: { 'Cache-Control': 'max-age=86400' } })));
