@@ -1,0 +1,50 @@
+# Besucherzahlen für den Admin von www.velo-center.de (eigener Worker, unabhängig von SparRadar, siehe besucher/README.md)
+name: Besucherzahlen-Worker einrichten
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["besucher/**", ".github/workflows/besucher.yml"]
+permissions:
+  contents: read
+concurrency: { group: besucher, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Konto, Adresse und Speicher ermitteln
+        run: |
+          H="Authorization: Bearer $CLOUDFLARE_API_TOKEN"; API=https://api.cloudflare.com/client/v4/accounts
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            CLOUDFLARE_ACCOUNT_ID=$(curl -fsS -H "$H" "$API" | jq -r '.result[0].id // empty')
+            [ -n "$CLOUDFLARE_ACCOUNT_ID" ] || { echo "::error::Account-ID nicht gefunden"; exit 1; }
+            echo "::add-mask::$CLOUDFLARE_ACCOUNT_ID"; echo "CLOUDFLARE_ACCOUNT_ID=$CLOUDFLARE_ACCOUNT_ID" >> $GITHUB_ENV
+          fi
+          SUB=$(curl -fsS -H "$H" "$API/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | jq -r '.result.subdomain // empty')
+          [ -n "$SUB" ] || { echo "::error::workers.dev-Adresse fehlt"; exit 1; }
+          echo "URL=https://besucher.$SUB.workers.dev" >> $GITHUB_ENV
+          N=$(curl -fsS -H "$H" "$API/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces?per_page=100" | jq -r '.result[] | select(.title=="besucher") | .id' | head -1)
+          [ -n "$N" ] || N=$(curl -fsS -X POST -H "$H" -H 'Content-Type: application/json' "$API/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces" -d '{"title":"besucher"}' | jq -r '.result.id // empty')
+          [ -n "$N" ] || { echo "::error::Speicher konnte nicht angelegt werden"; exit 1; }
+          echo "::add-mask::$N"; echo "KV=$N" >> $GITHUB_ENV
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - name: Hochladen
+        working-directory: besucher
+        run: |
+          printf 'name = "besucher"\nmain = "worker.mjs"\ncompatibility_date = "2025-01-01"\nworkers_dev = true\n[triggers]\ncrons = ["25 1 * * *", "25 5 * * *"]\n[[kv_namespaces]]\nbinding = "SPEICHER"\nid = "%s"\n' "$KV" > wrangler.toml
+          npx --yes wrangler@3.114.1 deploy
+      - name: Prüfen (ohne Anmeldung gibt es nichts)
+        run: |
+          c() { curl -s -o /tmp/a -w '%{http_code}' "$@"; }
+          for i in 1 2 3 4 5 6 7 8; do [ "$(c "$URL/heute")" = "401" ] && break; sleep 8; done
+          [ "$(c "$URL/heute")" = "401" ] || { echo "::error::nicht erreichbar oder ungeschützt"; exit 1; }
+          [ "$(c -H 'Authorization: Bearer aaaaaaaaaaaaaaa.eyJhdWQiOiJ2ZWxvLWNlbnRlci13ZWIiLCJleHAiOjk5OTk5OTk5OTl9.ccccccccccccccccccccccc' "$URL/heute")" = "401" ] || { echo "::error::falsche Anmeldung angenommen"; exit 1; }
+          [ "$(c -X POST -d '{}' "$URL/schluessel")" = "401" ] || { echo "::error::Schlüsselweg ungeschützt"; exit 1; }
+          [ "$(c -X OPTIONS -H 'Origin: https://fremd.example' "$URL/heute")" = "403" ] || { echo "::error::fremde Seiten nicht gesperrt"; exit 1; }
+          echo ok
