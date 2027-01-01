@@ -1,20 +1,25 @@
-/* Zählkern der Besucherzahlen (Tiry 01.01.2027: „nicht abhängig von meinem PC“). Dasselbe Programm läuft
-   - in der Cloud: Worker „besucher“ (tools/besucher/worker.mjs), zählt in dem Moment, in dem jemand die Analyse öffnet,
-   - als Reserve auf dem PC: cf_abruf.js.
-   Zählregeln nur hier ändern, FASSUNG hochzählen und beide neu ausliefern. Nichts hier gibt Adressen einzelner Besucher weiter.
-   kern({ tok, zone, zeichen, sag, pause, zugleich, hoechstens }) → { tagHolen, eigenPruefen, … } */
+/* Zählkern der Besucherzahlen. Läuft nur in der Cloud: Worker „besucher“ (tools/besucher/worker.mjs).
+   Gezählt wird Stunde für Stunde: fertige Stunden einmal im Hintergrund, sie bleiben gespeichert. Öffnet jemand die Analyse, fehlt nur noch die laufende Stunde.
+   Tiry 01.01.2027: „Schmeiß das mit dem PC raus“ – kein PC zählt mehr mit.
+   Zählregeln nur hier ändern, FASSUNG hochzählen und neu ausliefern. Nichts hier gibt Adressen einzelner Besucher weiter.
+   kern({ tok, zone, zeichen, sag, pause, zugleich, hoechstens }) → { schritt, … } */
 'use strict';
-const FASSUNG = 7; // hochzählen, wenn sich der Filter ändert: gespeicherte Tage werden dann einmal neu gezählt
+const FASSUNG = 8; // hochzählen, wenn sich der Filter ändert: gespeicherte Tage werden dann einmal neu gezählt
 const sleep = ms => ms ? new Promise(r => setTimeout(r, ms)) : Promise.resolve();
-module.exports = { FASSUNG, kern(O) {
-const TOK = O.tok, ZONE = O.zone, PAUSE = O.pause || 0, sag = O.sag || (() => {});
-let FRAGEN = 0;
-/* ---------- Zeit: Tage nach deutscher Uhr ---------- */
 const FORM = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' });
 const teile = (d) => Object.fromEntries(FORM
   .formatToParts(d).filter(p => p.type !== 'literal').map(p => [p.type, p.value]));
 const UHR = new Map(), uhr = d => { const q = Math.floor(d / 36e5); let x = UHR.get(q); if (!x) { const p = teile(new Date(q * 36e5)); UHR.set(q, x = [p.year + '-' + p.month + '-' + p.day, +p.hour]); } return x; }; // je Stunde nur einmal umrechnen
 const tagVon = d => uhr(d)[0], stundeVon = d => uhr(d)[1];
+/* Stand eines Tages: genau gezählt schlägt geschätzt (sch 1) und unvollständig (teil), neue Zählregel schlägt alte. Nie eine gute Zahl durch eine schlechtere ersetzen */
+const rang = d => !d || !(d.pv > 0) ? 0 : (d.f || 0) * 10 + (d.teil ? 0 : 4) + (d.sch === 1 ? 0 : 2);
+const zusammen = (A, B) => { const D = { ...A }; for (const k in B || {}) if (rang(B[k]) > rang(D[k])) D[k] = B[k]; return D; };
+/* „Heute“: der später gezählte Stand gewinnt, egal wer zuletzt gespeichert hat */
+const neuer = (a, b) => !a ? b : !b ? a : a.k !== b.k ? (a.k > b.k ? a : b) : (b.bis > a.bis ? b : a);
+module.exports = { FASSUNG, rang, zusammen, neuer, kern(O) {
+const TOK = O.tok, ZONE = O.zone, sag = O.sag || (() => {});
+let FRAGEN = 0; const GRENZE = O.hoechstens || 1e9;
+/* ---------- Zeit: Tage nach deutscher Uhr ---------- */
 const plus = (k, n) => { const x = new Date(k + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 /* Beginn eines Kalendertags in Berlin als UTC-Zeitpunkt (Sommer-/Winterzeit richtig) */
 function mitternacht(k) { for (const off of [-1, -2, 0, -3]) { const t = new Date(Date.parse(k + 'T00:00:00Z') + off * 36e5); if (tagVon(t) === k && stundeVon(t) === 0) return t; } return new Date(k + 'T00:00:00Z'); }
@@ -30,7 +35,6 @@ async function gql(query, variables) {
   return j.data;
 }
 const BOTS = ['bot', 'Bot', 'BOT', 'crawl', 'Crawl', 'spider', 'Spider', 'slurp', 'Slurp', 'HeadlessChrome', 'Lighthouse', 'python', 'Python', 'curl', 'wget', 'Wget', 'Go-http', 'Java/', 'axios', 'node-fetch', 'facebookexternalhit', 'Preview', 'monitor', 'Monitor', 'scan', 'Scan', 'GPT', 'Claude', 'Perplexity', 'compatible', 'velo-center-wache', 'n8n', 'node'];
-let MIT_UA = true; // falls Cloudflare den User-Agent-Filter ablehnt, ohne ihn weiter
 /* Echte Besucher (Tiry 22.12.2026): am 21./22.12. waren rund 9 von 10 „Besuchen“ Programme – der eigene Wächter, Skripte, n8n, Kopierer aus USA/Japan/Kanada.
    Deshalb zählen nur Browser, die sich wie Browser verhalten: HTTP/2 oder HTTP/3 (jeder heutige Browser; Skripte nutzen meist HTTP/1.1),
    Kennung „Mozilla/5.0 (…“, aus Deutschland und den Nachbarländern. Der eigene Admin zählt nicht mit. */
@@ -40,9 +44,8 @@ let MIT_UA = true; // falls Cloudflare den User-Agent-Filter ablehnt, ohne ihn w
    nie ausgeben (das Protokoll ist öffentlich!), nie speichern. Gespeichert wird nur, wie viele es waren und wie viele Besuche wegfielen. */
 const EIGENDATEI = '/eigen.webp';
 const EIGENAB = '2026-12-27'; // davor gab es die Meldung nicht: diese Tage enthalten eigene Besuche
-let ROBOTER = []; // Bedingungen des gerade gezählten Tags, siehe roboterSetzen
-let EIGENSTOER = false, EIGEN = [], IPFELD = null, IPART = ''; // EIGEN: Bedingungen des gerade gezählten Tags · IPART: 'netz' (IPv6 ganzes Heimnetz) oder 'genau'
-const und = () => { const A = (MIT_UA ? BOTS.map(s => ({ userAgent_notlike: '%' + s + '%' })) : []).concat(EIGEN, ROBOTER); return A.length ? { AND: A } : {}; };
+let EIGEN = [], IPFELD = null, IPART = ''; // EIGEN: Bedingungen des gerade gezählten Tags · IPART: 'netz' (IPv6 ganzes Heimnetz) oder 'genau'
+const und = () => { const A = BOTS.map(s => ({ userAgent_notlike: '%' + s + '%' })).concat(EIGEN); return A.length ? { AND: A } : {}; };
 const LAENDER = ['DE', 'FR', 'CH', 'AT', 'LU', 'BE', 'NL'];
 const ECHT = { clientRequestHTTPProtocol_in: ['HTTP/2', 'HTTP/3'], clientCountryName_in: LAENDER, userAgent_like: 'Mozilla/5.0 (%', userAgent_notlike: '%Mac OS X 10.15; rv:148.0%' };
 const filter = (a, b, ohneAdmin = true) => Object.assign({ datetime_geq: a.toISOString(), datetime_lt: b.toISOString(), requestSource: 'eyeball',
@@ -57,40 +60,23 @@ const datei = (a, b, f) => Object.assign(roh(a, b), { edgeResponseStatus_in: [20
 const TEILE = {
   /* Besuche, Stunden, Seiten, Länder, Geräte, Browser, eigene Links und Kontakt-Klicks kommen NICHT von hier, sondern alle aus einer Abfrage (grundHolen) */
   /* Neu 21.12.2026 – alles nur Abrufe auf dem eigenen Server, nichts auf den Geräten der Besucher: */
-  // Rad-Detailansichten: die Großansicht lädt das Rad-Bild in Originalgröße (Liste/Karten nur -400/-640/-960)
-  ra: ['count dimensions { clientRequestPath }', 'orderBy: [count_DESC]', 400, (a, b) => Object.assign(roh(a, b), ECHT, { clientRequestPath_like: '/img/bestand/%' }, und())],
   // Wer liest die Seite: Google, Bing, ChatGPT, Claude, Perplexity …
   ki: ['count dimensions { userAgent }', 'orderBy: [count_DESC]', 200, (a, b) => Object.assign(roh(a, b, true), { edgeResponseContentTypeName: 'html', OR: KIBOTS.map(([, m]) => ({ userAgent_like: '%' + m + '%' })) })],
   // Nicht gefundene Adressen (kaputte Links)
-  e: ['count dimensions { clientRequestPath }', 'orderBy: [count_DESC]', 30, (a, b) => Object.assign(roh(a, b), { edgeResponseStatus: 404 }, EIGEN.length || ROBOTER.length ? { AND: EIGEN.concat(ROBOTER) } : {})],
-  /* Neu 27.12.2026 */
-  z: ['count dimensions { clientRequestPath }', 'orderBy: [count_DESC]', 60, (a, b) => datei(a, b, { clientRequestPath_in: Object.values(ZEICHEN).map(x => x.d) })],
-  // Konfigurator: Lackbild = Modell und Farbe (Vorgabe beim Öffnen ist immer Farbe 01)
-  vl: ['count dimensions { clientRequestPath }', 'orderBy: [count_DESC]', 300, (a, b) => datei(a, b, { clientRequestPath_like: '/vk/l/2%' })]
+  e: ['count dimensions { clientRequestPath }', 'orderBy: [count_DESC]', 30, (a, b) => Object.assign(roh(a, b), { edgeResponseStatus: 404 }, EIGEN.length ? { AND: EIGEN } : {})]
 };
-const EXTRA = new Set(['z', 'vl']); // fällt eine davon aus, bleiben die Grundzahlen trotzdem aktuell
+/* Bilder, die etwas verraten: Räder in Großansicht (Originalgröße, Listen laden nur -400/-640/-960), Bereiche (ZEICHEN) und Konfigurator (Lackbild = Modell und Farbe). Eine Abfrage für alle drei */
+const bilder = (a, b) => datei(a, b, { OR: [{ clientRequestPath_like: '/img/bestand/%' }, { clientRequestPath_in: Object.values(ZEICHEN).map(x => x.d) }, { clientRequestPath_like: '/vk/l/2%' }] });
 const roh = (a, b, alle) => Object.assign({ datetime_geq: a.toISOString(), datetime_lt: b.toISOString(), clientRequestHTTPMethodName: 'GET' }, alle ? {} : { requestSource: 'eyeball', edgeResponseStatus_in: [200, 304, 404] });
 const KIBOTS = [['Google', 'Googlebot'], ['Google (KI)', 'Google-Extended'], ['Bing / Copilot', 'bingbot'], ['ChatGPT', 'GPTBot'], ['ChatGPT', 'OAI-SearchBot'], ['ChatGPT', 'ChatGPT-User'],
   ['Claude', 'ClaudeBot'], ['Claude', 'Claude-User'], ['Claude', 'Claude-SearchBot'], ['Perplexity', 'PerplexityBot'], ['Perplexity', 'Perplexity-User'], ['Apple (Siri)', 'Applebot'],
   ['DuckDuckGo', 'DuckDuckBot'], ['Meta (KI)', 'meta-externalagent'], ['Amazon (Alexa)', 'Amazonbot'], ['Gemini', 'Gemini'], ['Mistral', 'MistralAI'], ['You.com', 'YouBot']];
-const ABGELEHNT = new Set(), AUSFALL = new Set(); // AUSFALL: nur diesmal gestört → der Tag bleibt „teil“ und wird beim nächsten Lauf nachgeholt
 /* GraphQL-Literal (Filter direkt in der Abfrage – kein Typname nötig) */
 const lit = v => Array.isArray(v) ? '[' + v.map(lit).join(', ') + ']' : v && typeof v === 'object' ? '{ ' + Object.entries(v).map(([k, x]) => k + ': ' + lit(x)).join(', ') + ' }' : JSON.stringify(v);
 async function teil(name, a, b) {
-  if (ABGELEHNT.has(name)) return null;
   const [felder, sort, n, fx] = TEILE[name];
-  const q = () => 'query($z: string) { viewer { zones(filter: { zoneTag: $z }) { x: httpRequestsAdaptiveGroups(limit: ' + (n || 1) + ', filter: ' + lit((fx || filter)(a, b)) + ' ' + sort + ') { ' + felder + ' } } } }';
-  for (let v = 0; v < 3; v++) {
-    try { const gr = (felder.match(/^count dimensions \{ (clientRequestPath) \}$/) || [])[1]; if (gr && name !== 'e') return await zeilen((x, y) => (fx || filter)(x, y), 'count', gr, a, b, n); /* Bereiche, Räder, Konfigurator: ebenfalls genau zählen statt hochrechnen */
-      const d = await gql(q(), { z: ZONE }); const z = d && d.viewer && d.viewer.zones && d.viewer.zones[0]; if (!z) throw Object.assign(new Error('Zone ' + ZONE + ' nicht gefunden – CF_ZONE_ID prüfen und ob der Token für diese Zone gilt.'), { hart: 1 }); return z.x || []; }
-    catch (e) {
-      if (e.hart) throw e;
-      const m = e.message || '';
-      if (MIT_UA && /userAgent|\bAND\b/.test(m) && !/clientIp/i.test(m)) { MIT_UA = false; sag('Hinweis: User-Agent-Filter abgelehnt – Bots werden nur über „eyeball“ ausgefiltert.'); continue; }
-      if (/unknown field|cannot query field|not allowed|does not have access|quota|limit.*exceed|not authorized for/i.test(m) && !/rate/i.test(m)) { ABGELEHNT.add(name); sag('Hinweis: „' + name + '“ liefert der Tarif nicht (' + m.slice(0, 120) + ') – übersprungen.'); return null; }
-      if (v === 2) { if (!EXTRA.has(name)) throw e; ABGELEHNT.add(name); AUSFALL.add(name); sag('Hinweis: „' + name + '“ nicht geholt (' + m.slice(0, 160) + ').'); return null; } await sleep(1500 * (v + 1));
-    }
-  }
+  try { return await nochmal(async () => (await gql('query($z: string) { viewer { zones(filter: { zoneTag: $z }) { x: httpRequestsAdaptiveGroups(limit: ' + n + ', filter: ' + lit(fx(a, b)) + ' ' + sort + ') { ' + felder + ' } } } }', { z: ZONE })).viewer.zones[0].x || []); }
+  catch (e) { if (e.hart && !/zu viele/.test(e.message)) throw e; sag('„' + name + '“ diesmal nicht: ' + ohneAdresse(e.message).slice(0, 120)); return null; } // Nebenzahl: die Besuche bleiben trotzdem aktuell
 }
 const karte = (L, key, wert) => { const o = {}; (L || []).forEach(x => { const k = String((x.dimensions || {})[key] || '').trim() || '–'; o[k] = (o[k] || 0) + wert(x); }); return o; };
 const pfad = p => { p = String(p || '/').split('?')[0].replace(/\/index\.html?$/, '/'); if (!/\.[a-z0-9]{2,5}$/i.test(p) && !p.endsWith('/')) p += '/'; return p.slice(0, 120); };
@@ -108,26 +94,13 @@ const ohneIp = ips => { const N = new Set(), G = new Set(); ips.forEach(ip => { 
   return { aus: [...[...N].map(n => ({ [IPFELD + '_notlike']: n + '%' })), ...[...G].map(g => ({ [IPFELD + '_neq']: g }))], nur: [...[...N].map(n => ({ [IPFELD + '_like']: n + '%' })), ...[...G].map(g => ({ [IPFELD]: g }))] }; };
 const abfrage = async (f, felder, n) => { const d = await gql('query($z: string) { viewer { zones(filter: { zoneTag: $z }) { x: httpRequestsAdaptiveGroups(limit: ' + n + ', filter: ' + lit(f) + ') { ' + felder + ' } } } }', { z: ZONE }); return d.viewer.zones[0].x || []; };
 const ohneAdresse = m => String(m).replace(/[0-9a-f]*:[0-9a-f:]{3,}|\d+\.\d+\.\d+\.\d+/gi, '…');
-/* Was erlaubt der Tarif? Mit Übungs-Adressen prüfen, dann ist jede spätere Abfrage sicher. */
-const ABLEHNUNG = /unknown (field|arg|argument|input)|cannot query|not have access|not authorized for|not allowed|not defined|undefined field|no such/i;
-async function eigenPruefen() {
-  const b = new Date(), a = new Date(b - 36e5);
-  for (const feld of ['clientIp', 'clientIP']) for (const art of ['netz', 'genau']) for (let v = 0; v < 4; v++) {
-    IPFELD = feld; IPART = art;
-    try { EIGEN = ohneIp(['192.0.2.1', '2001:db8:1:2:3:4:5:6']).aus; await abfrage(filter(a, b), 'count', 1); await abfrage({ datetime_geq: a.toISOString(), datetime_lt: b.toISOString(), clientRequestPath: EIGENDATEI }, 'count dimensions { ' + feld + ' }', 1); EIGEN = []; sag('Eigene Geräte: Tarif erlaubt den Filter (' + feld + ', ' + art + ').'); return; }
-    catch (e) { EIGEN = []; const nein = ABLEHNUNG.test(e.message || ''); sag('Eigene Geräte: ' + feld + '/' + art + (nein ? ' abgelehnt – ' : ' gestört – ') + ohneAdresse(e.message).slice(0, 160)); if (nein) break;
-      // nur gestört, nicht abgelehnt: nichts Schlechteres nehmen, abgeschlossene Tage bleiben „teil“ und werden nachgeholt
-      if (v === 3) { IPFELD = null; EIGENSTOER = true; return; } await sleep(2000 * (v + 1)); }
-  }
-  EIGEN = []; IPFELD = null;
-}
 /* Eigene Anschlüsse des Tags holen → { n: Anschlüsse, vi: weggelassene Besuche }; null = nicht ermittelbar */
 async function eigenSetzen(k, a, b) {
   EIGEN = []; if (!IPFELD || k < EIGENAB) return null;
   for (let v = 0; v < 3; v++) try {
     const L = await abfrage({ datetime_geq: a.toISOString(), datetime_lt: b.toISOString(), clientRequestPath: EIGENDATEI }, 'count dimensions { ' + IPFELD + ' }', 60);
     const ips = [...new Set(L.map(x => String(x.dimensions[IPFELD] || '')).filter(x => /^[0-9a-f.:]+$/i.test(x)))]; if (!ips.length) return { n: 0, vi: 0 };
-    const o = ohneIp(ips), m = await zeilen((x, y) => Object.assign(filter(x, y), { OR: o.nur }), 'count sum { visits }', 'datetimeHour', a, b, 100);
+    const o = ohneIp(ips), m = await zeilen((x, y) => Object.assign(filter(x, y), { OR: o.nur }), 'count sum { visits }', 'datetimeHour', a, b, 100, { teilen: false });
     EIGEN = o.aus; return { n: o.aus.length, vi: m.reduce((q, x) => q + ((x.sum || {}).visits || 0), 0) };
   } catch (e) { EIGEN = []; if (v === 2) { sag('Eigene Geräte diesmal nicht ermittelt: ' + ohneAdresse(e.message)); return null; } await sleep(1500 * (v + 1)); }
 }
@@ -139,37 +112,40 @@ const istRoboter = (seiten, dateien) => (seiten >= 4 && !dateien) || (seiten >= 
 /* EINE Datenquelle für alle Besuchszahlen (Tiry 01.01.2027: „links 70, die Stunden ergeben zusammen nur 42“).
    Vorher fragte das Programm Gesamtzahl, Stunden, Länder und Geräte einzeln ab. Cloudflare beantwortet jede Frage aus einer eigenen, wechselnden Stichprobe und rechnet hoch
    (developers.cloudflare.com/analytics/faq/graphql-api-inconsistent-results), deshalb passten die Zahlen nicht zusammen. Jetzt: eine Abfrage mit allen Merkmalen, alles Weitere wird daraus gerechnet.
-   sampleInterval 1 = wirklich jeder Aufruf gezählt. Ist er größer oder die Antwort voll, wird der Zeitraum geteilt, bis genau gezählt wird (kleinstes Stück 15 Minuten). */
-let GESCHAETZT = false, TEILUNG = 0;
-async function zeilen(f, felder, dims, a, b, n) {
-  const L = await abfrage(f(a, b), felder + ' avg { sampleInterval } dimensions { ' + dims + ' }', n);
+   sampleInterval 1 = wirklich jeder Aufruf gezählt. Ist er größer oder die Antwort voll, wird der Zeitraum geteilt, bis genau gezählt wird (kleinstes Stück 15 Minuten).
+   z: Merkzettel dieser Stunde { hoch: hochgerechnet, knapp: Abfragen gingen aus, teilen: nur bei voller Antwort teilen = false } */
+async function zeilen(f, felder, dims, a, b, n, z) {
+  z = z || {}; const L = await nochmal(() => abfrage(f(a, b), felder + ' avg { sampleInterval } dimensions { ' + dims + ' }', n));
   const hoch = L.some(x => ((x.avg || {}).sampleInterval || 1) > 1), voll = L.length >= n;
-  if (!hoch && !voll) return L;
-  if (b - a <= 9e5 || FRAGEN > (O.hoechstens || 1e9) - 14) { GESCHAETZT = true; return L; } // in der Cloud sind höchstens 50 Abfragen je Aufruf erlaubt: dann lieber als „hochgerechnet“ kennzeichnen als gar nichts zeigen
-  TEILUNG++; const m = new Date(a.getTime() + Math.max(9e5, Math.round((b - a) / 2 / 9e5) * 9e5)); await sleep(PAUSE);
-  const x = await zeilen(f, felder, dims, a, m, n); await sleep(PAUSE); return x.concat(await zeilen(f, felder, dims, m, b, n));
+  if (!voll && (!hoch || z.teilen === false)) return L;
+  if (b - a <= 9e5) { z.hoch = 1; return L; }
+  if (FRAGEN > (O.hoechstens || 1e9) - 8) { z.hoch = z.knapp = 1; return L; }
+  const m = new Date(a.getTime() + Math.max(9e5, Math.round((b - a) / 2 / 9e5) * 9e5));
+  if (m >= b) { z.hoch = 1; return L; }
+  const [x, y] = await Promise.all([zeilen(f, felder, dims, a, m, n, z), zeilen(f, felder, dims, m, b, n, z)]); return x.concat(y);
 }
-const nochmal = async fn => { for (let v = 0; ; v++) try { return await fn(); } catch (e) { if (e.hart || v === 2) throw e; await sleep(1500 * (v + 1)); } };
+const nochmal = async fn => { for (let v = 0; ; v++) try { return await fn(); } catch (e) { if (e.hart || v === 2) throw e; await sleep(600 * (v + 1)); } };
 /* Seiten, deren Skript bei JEDEM Aufruf google.json frisch holt (cache: no-store). Kommt dazu weder die Datei noch irgendein Bild oder Skript, war es kein Browser. */
 const HAUPT = /^\/(service|hersteller|lager|isy-experte|isy-treffen|e-dreiraeder|kontakt|impressum|datenschutz)?\/?$/;
-async function grundHolen(a, b) {
-  GESCHAETZT = false; TEILUNG = 0; ROBOTER = [];
-  const gr = ['datetimeHour', 'clientCountryName', 'userAgent'], key = x => gr.map(q => x.dimensions[q]).join('|');
-  const nach = async f => { if (!O.zugleich) await sleep(PAUSE); return f(); };
-  const pM = nochmal(() => zeilen((x, y) => filter(x, y, false), 'count sum { visits }', gr.join(' ') + ' clientRequestPath clientDeviceType userAgentBrowser userAgentOS', a, b, 5000)); if (!O.zugleich) await pM;
+/* Eine Stunde zählen. fest = abgeschlossen: auch die Bilder genau zählen */
+async function stunde(k, a, b, jetzt, fest) {
+  const z = {}, gr = ['datetimeHour', 'clientCountryName', 'userAgent'], key = (x, h = 0) => [Date.parse(x.dimensions.datetimeHour) + h * 36e5, x.dimensions.clientCountryName, x.dimensions.userAgent].join('|');
+  const bM = b >= jetzt ? new Date(Math.max(a.getTime() + 1000, b - 30000)) : b; // die letzten Sekunden noch nicht bewerten, ihre Bilder sind noch unterwegs
+  const bD = new Date(Math.min(jetzt, b.getTime() + 9e5)); // Seite um 10:59:59, Bilder um 11:00: für die Roboter-Frage 15 Minuten weiter schauen
   const datF = (x, y) => Object.assign(roh(x, y), { edgeResponseStatus_in: [200, 304] }, ECHT, { edgeResponseContentTypeName_neq: 'html' }, und());
-  const pF = nach(() => nochmal(() => zeilen((x, y) => Object.assign(datF(x, y), { AND: (und().AND || []).concat(['txt', 'xml', 'json'].map(e => ({ clientRequestPath_notlike: '%.' + e }))) }), 'count', gr.join(' '), a, b, 5000))); if (!O.zugleich) await pF;
-  const pG = nach(() => nochmal(() => zeilen((x, y) => Object.assign(roh(x, y), ECHT, { clientRequestPath: '/google.json' }, und()), 'count', gr.join(' '), a, b, 5000)));
-  const [M, F, G] = await Promise.all([pM, pF, pG]);
+  const [M, F, G, B] = await Promise.all([
+    zeilen((x, y) => filter(x, y, false), 'count sum { visits }', gr.join(' ') + ' clientRequestPath clientDeviceType userAgentBrowser userAgentOS', a, bM, 5000, z),
+    zeilen((x, y) => Object.assign(datF(x, y), { AND: (und().AND || []).concat(['txt', 'xml', 'json'].map(e => ({ clientRequestPath_notlike: '%.' + e }))) }), 'count', gr.join(' '), a, bD, 5000, { teilen: false }),
+    zeilen((x, y) => Object.assign(roh(x, y), ECHT, { clientRequestPath: '/google.json' }, und()), 'count', gr.join(' '), a, bD, 5000, z),
+    zeilen((x, y) => bilder(x, y), 'count', 'clientRequestPath clientCountryName userAgent', a, b, 5000, fest ? { } : { teilen: false })]);
   const f = {}, g = {}, S = {}; F.forEach(x => f[key(x)] = (f[key(x)] || 0) + x.count); G.forEach(x => g[key(x)] = (g[key(x)] || 0) + x.count);
   M.forEach(x => { const q = S[key(x)] = S[key(x)] || { n: 0, haupt: 0, vi: 0, d: x.dimensions }; q.n += x.count; q.vi += (x.sum || {}).visits || 0; if (HAUPT.test(x.dimensions.clientRequestPath)) q.haupt += x.count; });
-  const rob = Object.entries(S).filter(([k, q]) => istRoboter(q.n, f[k] || 0) || (q.haupt && !g[k] && !f[k])), weg = new Set(rob.map(([k]) => k));
-  // dieselben Gruppen auch aus Bereichen, Rädern und Konfigurator nehmen; die 40 größten genügen, die übrigen laden ohnehin keine Bilder
-  ROBOTER = rob.sort((x, y) => y[1].n - x[1].n).slice(0, 40).map(([, q]) => { const t = Date.parse(q.d.datetimeHour); return { OR: [{ clientCountryName_neq: q.d.clientCountryName }, { userAgent_neq: q.d.userAgent }, { datetime_lt: new Date(t).toISOString() }, { datetime_geq: new Date(t + 36e5).toISOString() }] }; });
-  const gross = rob.filter(([, q]) => q.n >= 4), klein = rob.filter(([, q]) => q.n < 4);
-  gross.forEach(([k, q]) => sag('Roboter erkannt: ' + tagVon(new Date(q.d.datetimeHour)) + ' ' + stundeVon(new Date(q.d.datetimeHour)) + ' Uhr · ' + q.d.clientCountryName + ' · ' + q.n + ' Seiten, ' + (f[k] || 0) + ' Dateien'));
-  if (klein.length) sag('Einzelne Abrufe ohne Browser (kein Skript, kein Bild): ' + klein.reduce((x, [, q]) => x + q.vi, 0) + ' Besuche');
-  return { M: M.filter(x => !weg.has(key(x))), ro: { n: rob.length, vi: rob.reduce((x, [, q]) => x + q.vi, 0) }, geschaetzt: GESCHAETZT, teilung: TEILUNG };
+  const danach = d => { const q = key({ dimensions: d }, 1); return g[q] || f[q]; };
+  const rob = Object.entries(S).filter(([q, v]) => istRoboter(v.n, f[q] || 0) || (v.haupt && !g[q] && !f[q] && !danach(v.d))), weg = new Set(rob.map(([q]) => q)), wer = new Set(rob.map(([, v]) => v.d.clientCountryName + '|' + v.d.userAgent));
+  const Bg = B.filter(x => !wer.has(x.dimensions.clientCountryName + '|' + x.dimensions.userAgent)), pf = x => String(x.dimensions.clientRequestPath || '');
+  const zz = {}, vm = {}, vc = {}; Bg.forEach(x => { const p = pf(x), e = Object.entries(ZEICHEN).find(([, q]) => q.d === p); if (e && k >= e[1].ab) zz[e[0]] = (zz[e[0]] || 0) + x.count;
+    const m = p.match(/^\/vk\/l\/(\d{3})-(\d+)-(\d{2})\.webp$/); if (!m) return; if (m[3] !== '01') vc[m[3]] = (vc[m[3]] || 0) + x.count; else if (/^(153|51)$/.test(m[2])) vm[m[1]] = (vm[m[1]] || 0) + x.count; /* nur die Rahmenform beim Öffnen, sonst zählt ein Wechsel der Form doppelt */ });
+  return { ...grundRechnen(k, M.filter(x => !weg.has(key(x)))), z: zz, vm, vc, ra: rad(Bg), ro: { n: rob.length, vi: rob.reduce((x, [, v]) => x + v.vi, 0) }, ...(z.hoch ? { sch: 1 } : {}), ...(z.knapp ? { knapp: 1 } : {}) };
 }
 /* Alle Besuchszahlen aus denselben Zeilen: Stunden, Seiten, Geräte, Länder ergeben deshalb immer genau die Gesamtzahl */
 function grundRechnen(k, M) {
@@ -186,19 +162,27 @@ function grundRechnen(k, M) {
   if (falsch.length) throw new Error('Summenprobe falsch (' + falsch.join(', ') + ')'); // nie eine Anzeige speichern, die sich selbst widerspricht
   return R;
 }
-async function tagHolen(k, bisJetzt) {
-  const a = mitternacht(k), b = bisJetzt ? new Date(Math.min(Date.now(), mitternacht(plus(k, 1)).getTime())) : mitternacht(plus(k, 1));
-  const R = {}, ei = await eigenSetzen(k, a, b), stoer = k >= EIGENAB && !ei && (IPFELD || EIGENSTOER);
-  const grund = await grundHolen(a, b), G = grundRechnen(k, grund.M);
-  if (O.zugleich) await Promise.all(Object.keys(TEILE).map(async name => { R[name] = await teil(name, a, b); }));
-  else for (const name of Object.keys(TEILE)) { R[name] = await teil(name, a, b); await sleep(PAUSE); /* Cloudflare erlaubt ~300 Abfragen / 5 Min. */ }
-  /* nur Schlüssel mit Werten, damit das Dokument klein bleibt */
-  const zz = {}; (R.z || []).forEach(x => { const e = Object.entries(ZEICHEN).find(([, q]) => q.d === x.dimensions.clientRequestPath); if (e && k >= e[1].ab) zz[e[0]] = (zz[e[0]] || 0) + x.count; });
-  const vm = {}, vc = {}; (R.vl || []).forEach(x => { const m = String(x.dimensions.clientRequestPath).match(/^\/vk\/l\/(\d{3})-(\d+)-(\d{2})\.webp$/); if (!m) return; if (m[3] !== '01') vc[m[3]] = (vc[m[3]] || 0) + x.count; else if (/^(153|51)$/.test(m[2])) vm[m[1]] = (vm[m[1]] || 0) + x.count; /* nur die Rahmenform beim Öffnen, sonst zählt ein Wechsel der Form doppelt */ });
-  sag('Summenprobe ' + k + ': ' + G.vi + ' Besuche = Stunden = Seiten = Länder = Geräte' + (grund.geschaetzt ? ' · teilweise hochgerechnet' : ' · voll gezählt') + (grund.teilung ? ' (Zeitraum ' + grund.teilung + '-mal geteilt)' : '') + ' · ohne Browser weggelassen ' + grund.ro.vi);
-  return { f: FASSUNG, ...(ei ? { ei } : {}), ro: grund.ro, ...(grund.geschaetzt ? { sch: 1 } : {}), ...(!bisJetzt && (AUSFALL.size || stoer) ? { teil: 1 } : {}), ...(R.z ? { z: zz, vm, vc } : {}), ...G,
-    ra: rad(R.ra), ki: bots(R.ki), e: kappen(karte((R.e || []).filter(x => echtLink(x.dimensions.clientRequestPath)), 'clientRequestPath', x => x.count), 20) };
+/* Stunden zusammenzählen: Zahlen addieren, Listen und Verzeichnisse Eintrag für Eintrag */
+const summe = (A, B) => { if (A === undefined) return B; if (B === undefined) return A; if (typeof A === 'number') return A + B; if (Array.isArray(A)) return A.map((x, i) => x + (B[i] || 0)); const R = { ...A }; for (const q in B) R[q] = summe(R[q], B[q]); return R; };
+const SPAET = 18e5; // eine Stunde gilt 30 Minuten nach ihrem Ende als fertig, ein Tag erst um 2 Uhr nachts: Cloudflare liefert die letzten Abrufe verspätet
+/* Einen Tag weiterzählen. st = bisher fertige Stunden { f, en, S: { Stunde: Zahlen } }. nurFest: im Hintergrund, ohne die laufende Stunde.
+   → { st, neu: neu fertige Stunden, rest: noch fehlende, tag: Zahlen des Tages (nur wenn nichts fehlt) } */
+async function schritt(k, st, nurFest) {
+  const jetzt = Date.now(), a = mitternacht(k), ende = mitternacht(plus(k, 1)), b = new Date(Math.min(jetzt, ende)), fertig = jetzt >= ende.getTime() + 72e5;
+  const ei = await eigenSetzen(k, a, b); if (!ei && k >= EIGENAB) throw new Error('eigene Geräte diesmal nicht ermittelbar'); // lieber keine neue Zahl als eine mit eigenen Besuchen
+  /* kam ein eigener Anschluss dazu, enthalten die fertigen Stunden noch dessen Besuche: neu zählen */
+  if (!st || st.k !== k || st.f !== FASSUNG || (ei ? ei.n : 0) > st.en) st = { k, f: FASSUNG, en: ei ? ei.n : 0, S: {} };
+  const offen = [], lauf = []; for (let t = a.getTime(); t < b.getTime(); t += 36e5) { const id = new Date(t).toISOString().slice(0, 13); if (st.S[id]) continue; (t + 36e5 + SPAET <= jetzt ? offen : lauf).push([id, t]); }
+  const R = {}; let neu = 0;
+  const zaehl = async ([id, t], fest) => { const r = await stunde(k, new Date(t), new Date(Math.min(t + 36e5, b.getTime())), jetzt, fest); const knapp = r.knapp; delete r.knapp; if (fest && !knapp) { st.S[id] = r; neu++; } else if (!fest) R[id] = r; };
+  if (!nurFest) await Promise.all(lauf.map(x => zaehl(x, false)));
+  while (offen.length && FRAGEN <= (O.hoechstens || 1e9) - 24) await Promise.all(offen.splice(0, FRAGEN > (O.hoechstens || 1e9) - 34 ? 1 : 2).map(x => zaehl(x, true)));
+  const alle = []; let rest = 0; for (let t = a.getTime(); t < b.getTime(); t += 36e5) { const id = new Date(t).toISOString().slice(0, 13), q = st.S[id] || R[id]; if (q) alle.push(q); else rest++; }
+  if (rest || (nurFest && !fertig)) return { st, neu, rest };
+  const [ki, e] = await Promise.all(['ki', 'e'].map(n => teil(n, a, b))), T = alle.reduce((x, y) => summe(x, y), undefined) || grundRechnen(k, []), sch = T.sch;
+  const su = q => Object.values(q).reduce((x, y) => x + y, 0), falsch = ['hv', 'pe', 'l', 'g', 'b', 'o'].filter(q => su(T[q]) !== T.vi); if (falsch.length) throw new Error('Summenprobe falsch (' + falsch.join(', ') + ')');
+  return { st, neu, rest: 0, tag: { ...T, f: FASSUNG, ...(ei ? { ei } : {}), ...(sch ? { sch: 2, schn: sch } : {}), ...(k !== tagVon(new Date(jetzt)) && !fertig ? { teil: 1 } : {}), p: kappen(T.p, 40), ra: kappen(T.ra || {}, 80),
+    ki: bots(ki), e: kappen(karte((e || []).filter(x => echtLink(x.dimensions.clientRequestPath)), 'clientRequestPath', x => x.count), 20) } };
 }
-return { FASSUNG, tagVon, stundeVon, plus, mitternacht, gql, tagHolen, eigenPruefen, ohneAdresse, EIGENDATEI, ABGELEHNT,
-  stand: () => ({ ip: IPFELD, eigenStoer: EIGENSTOER, ua: MIT_UA, fragen: FRAGEN }), ipFest: (feld, art) => { IPFELD = feld; IPART = art; } };
+return { FASSUNG, tagVon, stundeVon, plus, mitternacht, gql, schritt, ohneAdresse, stand: () => ({ fragen: FRAGEN }), ipFest: (feld, art) => { IPFELD = feld; IPART = art; } };
 } };
