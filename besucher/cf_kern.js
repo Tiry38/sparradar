@@ -118,7 +118,7 @@ async function zeilen(f, felder, dims, a, b, n, z) {
   z = z || {}; const L = await nochmal(() => abfrage(f(a, b), felder + ' avg { sampleInterval } dimensions { ' + dims + ' }', n));
   const hoch = L.some(x => ((x.avg || {}).sampleInterval || 1) > 1), voll = L.length >= n;
   if (!voll && (!hoch || z.teilen === false)) return L;
-  if (b - a <= 9e5) { z.hoch = 1; return L; }
+  if (b - a <= 9e5) { z.hoch = 1; const g = Math.max(...L.map(x => (x.avg || {}).sampleInterval || 1)); (z.si = z.si || {})[g.toFixed(2)] = ((z.si || {})[g.toFixed(2)] || 0) + 1; return L; } // si: wie stark hochgerechnet (zur Kontrolle)
   if (FRAGEN > (O.hoechstens || 1e9) - 8) { z.hoch = z.knapp = 1; return L; }
   const m = new Date(a.getTime() + Math.max(9e5, Math.round((b - a) / 2 / 9e5) * 9e5));
   if (m >= b) { z.hoch = 1; return L; }
@@ -145,7 +145,7 @@ async function stunde(k, a, b, jetzt, fest) {
   const Bg = B.filter(x => !wer.has(x.dimensions.clientCountryName + '|' + x.dimensions.userAgent)), pf = x => String(x.dimensions.clientRequestPath || '');
   const zz = {}, vm = {}, vc = {}; Bg.forEach(x => { const p = pf(x), e = Object.entries(ZEICHEN).find(([, q]) => q.d === p); if (e && k >= e[1].ab) zz[e[0]] = (zz[e[0]] || 0) + x.count;
     const m = p.match(/^\/vk\/l\/(\d{3})-(\d+)-(\d{2})\.webp$/); if (!m) return; if (m[3] !== '01') vc[m[3]] = (vc[m[3]] || 0) + x.count; else if (/^(153|51)$/.test(m[2])) vm[m[1]] = (vm[m[1]] || 0) + x.count; /* nur die Rahmenform beim Öffnen, sonst zählt ein Wechsel der Form doppelt */ });
-  return { ...grundRechnen(k, M.filter(x => !weg.has(key(x)))), z: zz, vm, vc, ra: rad(Bg), ro: { n: rob.length, vi: rob.reduce((x, [, v]) => x + v.vi, 0) }, ...(z.hoch ? { sch: 1 } : {}), ...(z.knapp ? { knapp: 1 } : {}) };
+  return { ...grundRechnen(k, M.filter(x => !weg.has(key(x)))), z: zz, vm, vc, ra: rad(Bg), ro: { n: rob.length, vi: rob.reduce((x, [, v]) => x + v.vi, 0) }, ...(z.hoch ? { sch: 1, si: z.si || {} } : {}), ...(z.knapp ? { knapp: 1 } : {}) };
 }
 /* Alle Besuchszahlen aus denselben Zeilen: Stunden, Seiten, Geräte, Länder ergeben deshalb immer genau die Gesamtzahl */
 function grundRechnen(k, M) {

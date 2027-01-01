@@ -37,7 +37,7 @@ jobs:
       - name: Hochladen
         working-directory: besucher
         run: |
-          printf 'name = "besucher"\nmain = "worker.mjs"\ncompatibility_date = "2025-01-01"\nworkers_dev = true\n[triggers]\ncrons = ["*/5 * * * *"]\n[[kv_namespaces]]\nbinding = "SPEICHER"\nid = "%s"\n' "$KV" > wrangler.toml
+          printf 'name = "besucher"\nmain = "worker.mjs"\ncompatibility_date = "2025-01-01"\nworkers_dev = true\n[triggers]\ncrons = ["*/5 * * * *", "2-59/5 * * * *"]\n[[kv_namespaces]]\nbinding = "SPEICHER"\nid = "%s"\n' "$KV" > wrangler.toml
           npx --yes wrangler@3.114.1 deploy
       - name: Prüfen (ohne Anmeldung gibt es nichts)
         run: |

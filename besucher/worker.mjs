@@ -1,5 +1,6 @@
 /* Besucherzahlen in der Cloud (Tiry 01.01.2027). Kein PC zählt mit.
    - alle 5 Minuten im Hintergrund (scheduled): fertige Stunden genau abzählen und behalten, danach fehlende Tage. Ist nichts zu tun, passiert nichts.
+   - dazwischen alle 5 Minuten: „heute“ einmal ganz, liegt als /stand sofort bereit.
    - /heute: fertige Stunden + jetzt frisch gezählte laufende Stunde. /tage: alle abgeschlossenen Tage.
    Öffentlich ist nur die Adresse. Daten gibt es nur mit gültiger Admin-Anmeldung der Homepage, und auch dann nur Summen, nie Adressen einzelner Besucher.
    Der Cloudflare-Schlüssel (nur „Analytics lesen“) liegt im Speicher SPEICHER dieses Kontos. Er kommt einmal von cf_takt.js und wird nie ausgegeben.
@@ -55,6 +56,7 @@ export default {
         if (!letzt || letzt.rest || Date.now() - letzt.ts > 15000) letzt = await heute(env);
         return aus(letzt);
       }
+      if (req.method === 'GET' && u.pathname === '/stand') return aus(await lies(env, 'heute') || {});
       if (req.method === 'GET' && u.pathname === '/tage') return aus({ D: await lies(env, 'tage') || {} });
       if (req.method === 'POST' && u.pathname === '/schluessel' && !von) { // nur von cf_takt.js, nie aus einem Browser
         const d = JSON.parse((await req.text()).slice(0, 1000));
@@ -67,5 +69,5 @@ export default {
       return aus({ fehler: 'unbekannt' }, 404);
     } catch (e) { console.log('Fehler: ' + K.kern({}).ohneAdresse(e.message || e).slice(0, 200)); return aus({ fehler: 'gerade nicht möglich' }, e.code === 503 ? 503 : 502); }
   },
-  async scheduled(ev, env) { try { console.log(await hintergrund(env)); } catch (e) { console.log('Hintergrund: ' + K.kern({}).ohneAdresse(e.message || e).slice(0, 200)); } }
+  async scheduled(ev, env) { try { if (/^2/.test(ev.cron)) { const h = await heute(env); if (h.heute) await merke(env, 'heute', h); console.log(h.heute ? 'heute ' + h.heute.vi : 'heute, ' + h.rest + ' Stunden offen'); } else console.log(await hintergrund(env)); } catch (e) { console.log('Hintergrund: ' + K.kern({}).ohneAdresse(e.message || e).slice(0, 200)); } }
 };
